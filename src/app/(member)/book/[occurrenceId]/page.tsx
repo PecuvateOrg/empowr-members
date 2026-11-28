@@ -52,7 +52,11 @@ export default async function BookOccurrencePage({
   );
 
   const giftIds = occurrence.free_for_subscribers && offering.type === "event"
-    ? new Set((await activeMembershipsForAccount(authed.account.id)).map(m => m.participant_id))
+    // A failed read shows paid prices only; checkout re-checks eligibility.
+    ? new Set((await activeMembershipsForAccount(authed.account.id).catch((e) => {
+        console.error("booking page membership read failed", e);
+        return [];
+      })).map(m => m.participant_id))
     : new Set<string>();
 
   // Degrades to "no early bird" on a failed read rather than 404ing the

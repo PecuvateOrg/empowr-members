@@ -21,6 +21,7 @@ test('subscriber gifts: real PostgreSQL pricing, stale quotes, ownership and con
     `);
     await db.exec(readFileSync(new URL('../sql/subscriber-event-gifts.sql', import.meta.url), 'utf8'));
     await db.exec(readFileSync(new URL('../sql/subscriber-event-gifts-early-bird.sql', import.meta.url), 'utf8'));
+    await db.exec(readFileSync(new URL('../sql/subscriber-event-gifts-expired-holds.sql', import.meta.url), 'utf8'));
     await db.query('insert into mem_accounts values ($1),($2)', [uuid(1),uuid(2)]);
     await db.query("insert into mem_offerings values ($1,'event'),($2,'lesson')", [uuid(3),uuid(4)]);
     await db.query('insert into mem_occurrences values ($1,$2,true),($3,$2,false),($4,$5,true)', [uuid(5),uuid(3),uuid(6),uuid(7),uuid(4)]);
@@ -39,6 +40,8 @@ test('subscriber gifts: real PostgreSQL pricing, stale quotes, ownership and con
     await db.query(`insert into mem_bookings(id,account_id,participant_id,occurrence_id,status,price_paid_pence,subscriber_gift)
       values ($1,$2,$3,$4,'confirmed',0,true)`,[uuid(30),uuid(1),uuid(10),uuid(5)]);
     await assert.rejects(apply([20]), /mem_gift_changed/, 'one free place per skater per date');
+    await db.query("update mem_bookings set status='pending_payment',expires_at=now()-interval '1 minute' where id=$1",[uuid(30)]);
+    await assert.rejects(apply([]), /mem_gift_changed/, 'an expired hold does not use up the free place');
     await db.query('delete from mem_bookings where id=$1',[uuid(30)]);
     const result = (await apply([20])).rows;
     assert.equal(result.find(b=>b.id===uuid(20)).price_paid_pence,0);
