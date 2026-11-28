@@ -17,6 +17,11 @@ export async function createOccurrence(input: OccurrenceInput): Promise<NextResp
   }
 
   const service = createServiceClient();
+  if (input.free_for_subscribers) {
+    const { data: offering, error } = await service.from("mem_offerings").select("type").eq("id", input.offering_id).single();
+    if (error) return NextResponse.json({ error: "Could not check the event type." }, { status: 500 });
+    if (offering.type !== "event" || input.course_run_id) return NextResponse.json({ error: "Free subscriber entry is available for event dates only." }, { status: 400 });
+  }
   const clash = await privateClashRefusal(service, parsed.data);
   if (clash) return NextResponse.json({ error: clash.error }, { status: clash.status });
 
@@ -47,6 +52,11 @@ export async function updateOccurrence(id: string, input: OccurrenceInput): Prom
   }
 
   const service = createServiceClient();
+  if (input.free_for_subscribers) {
+    const { data: offering, error } = await service.from("mem_offerings").select("type").eq("id", input.offering_id).single();
+    if (error) return NextResponse.json({ error: "Could not check the event type." }, { status: 500 });
+    if (offering.type !== "event" || input.course_run_id) return NextResponse.json({ error: "Free subscriber entry is available for event dates only." }, { status: 400 });
+  }
   const clash = await privateClashRefusal(service, parsed.data);
   if (clash) return NextResponse.json({ error: clash.error }, { status: clash.status });
 

@@ -33,9 +33,13 @@ export function basketPlaces(items: BookingBasketItem[]): number {
 
 export function basketTotal(items: BookingBasketItem[]): number {
   return items.reduce(
-    (sum, item) => sum + item.unitPricePence * item.participant_ids.length,
+    (sum, item) => sum + basketItemTotal(item),
     0
   );
+}
+
+export function basketItemTotal(item: BookingBasketItem): number {
+  return item.unitPricePence * item.participant_ids.filter(id => !item.subscriber_gift_ids?.includes(id)).length;
 }
 
 function isStringArray(value: unknown): value is string[] {
@@ -62,6 +66,7 @@ function isBasketItem(value: unknown): value is BookingBasketItem {
     typeof item.bookingPath === "string" &&
     Array.isArray(item.departure_consents) &&
     Array.isArray(item.roller_equipment) &&
+    (item.subscriber_gift_ids === undefined || isStringArray(item.subscriber_gift_ids)) &&
     typeof item.early_bird === "boolean"
   );
 }
@@ -150,6 +155,7 @@ export function toCheckoutItem(item: BookingBasketItem): BookingInput {
     roller_equipment: item.roller_equipment,
     skate_jam_hire: item.skate_jam_hire,
     early_bird: item.early_bird,
+    subscriber_gift_ids: item.subscriber_gift_ids,
   };
 }
 

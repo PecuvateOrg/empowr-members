@@ -33,6 +33,7 @@ export type BookableOccurrence = {
   id: string;
   starts_at: string;
   ends_at: string;
+  free_for_subscribers: boolean;
   venue: Venue | null; // override; fall back to offering venue
   offering: BookableOffering;
 };
@@ -55,7 +56,7 @@ export async function getBookableOccurrence(
   const { data, error } = await supabase
     .from("mem_occurrences")
     .select(
-      `id, starts_at, ends_at, venue:mem_venues(id, name, address, postcode), ${OFFERING_JOIN}`
+      `id, starts_at, ends_at, free_for_subscribers, venue:mem_venues(id, name, address, postcode), ${OFFERING_JOIN}`
     )
     .eq("id", id)
     .eq("status", "scheduled")

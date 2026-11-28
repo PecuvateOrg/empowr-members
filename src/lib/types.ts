@@ -25,6 +25,7 @@ export type BookingStatus =
   | "no_show";
 
 export type Booking = {
+  subscriber_gift?: boolean;
   id: string;
   account_id: string;
   participant_id: string;
