@@ -32,6 +32,13 @@ test('subscriber gifts: real PostgreSQL pricing, stale quotes, ownership and con
     await assert.rejects(apply([]), /mem_gift_changed/);
     assert.equal((await db.query('select sum(price_paid_pence)::int total from mem_bookings')).rows[0].total, 9000, 'stale quote rolls back every price');
     await assert.rejects(db.query('select * from mem_apply_subscriber_gifts($1,$2::uuid[],$3::uuid[])',[uuid(2),ids,[uuid(20)]]), /mem_gift_hold_invalid/);
+    await db.query('update mem_bookings set early_bird=true where id=$1',[uuid(20)]);
+    await assert.rejects(apply([20]), /mem_gift_early_bird/, 'early-bird stock is never silently re-priced');
+    await db.query('update mem_bookings set early_bird=false where id=$1',[uuid(20)]);
+    await db.query(`insert into mem_bookings(id,account_id,participant_id,occurrence_id,status,price_paid_pence,subscriber_gift)
+      values ($1,$2,$3,$4,'confirmed',0,true)`,[uuid(30),uuid(1),uuid(10),uuid(5)]);
+    await assert.rejects(apply([20]), /mem_gift_changed/, 'one free place per skater per date');
+    await db.query('delete from mem_bookings where id=$1',[uuid(30)]);
     const result = (await apply([20])).rows;
     assert.equal(result.find(b=>b.id===uuid(20)).price_paid_pence,0);
     assert.equal(result.filter(b=>b.subscriber_gift).length,1,'past-due, relatives, other accounts, ordinary dates and lessons stay paid');

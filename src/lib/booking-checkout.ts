@@ -401,6 +401,9 @@ export async function createBookingCheckout(
           .update({ status: "cancelled", cancelled_at: new Date().toISOString() })
           .in("id", heldIds).eq("status", "pending_payment");
         if (release.error) console.error("gift refusal hold release failed", release.error);
+        if (gifts.error.message.includes("mem_gift_early_bird")) {
+          return NextResponse.json({ error: "Subscriber places are free, so they can't use an early-bird ticket. Choose a standard ticket for them." }, { status: 409 });
+        }
         if (!gifts.error.message.includes("mem_gift_changed")) throw gifts.error;
         return NextResponse.json({ error: "Subscriber eligibility has changed. Edit the session in your basket to refresh free and paid tickets." }, { status: 409 });
       }
@@ -505,8 +508,8 @@ export async function createBookingCheckout(
     // No cleanup is needed if anything below throws: the catch cancels the
     // holds, and the mem_credit_booking_transition trigger releases every
     // reserved allocation in the same transaction as that status change.
-    if (held.every((booking) => booking.price_paid_pence === 0)) {
-      const hasGifts = held.some(booking => booking.subscriber_gift);
+    const hasGifts = held.some(booking => booking.subscriber_gift);
+    if ((options.discount || hasGifts) && held.every((booking) => booking.price_paid_pence === 0)) {
       const token = `${hasGifts ? "memgift" : "memdiscount"}_${randomUUID()}`;
       const confirmed = await service.rpc(hasGifts ? "mem_confirm_subscriber_gifts" : "mem_confirm_discount_booking", {
         p_account_id: authed.account.id, p_booking_ids: heldIds, p_token: token,

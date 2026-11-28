@@ -25,12 +25,25 @@ begin
   ) order by id for share;
   -- Eligibility is a snapshot at booking. A later cancellation does not undo
   -- a gift already booked. Account membership alone never covers a relative.
-  update mem_bookings b set price_paid_pence=0,subscriber_gift=true,early_bird=false
-    from mem_occurrences o,mem_offerings f
-    where b.id=any(p_booking_ids) and o.id=b.occurrence_id
-      and f.id=o.offering_id and f.type='event' and o.free_for_subscribers
+  -- One free place per skater per date, across bookings.
+  create temp table mem_gift_targets on commit drop as
+    select b.id,b.early_bird from mem_bookings b
+    join mem_occurrences o on o.id=b.occurrence_id
+    join mem_offerings f on f.id=o.offering_id
+    where b.id=any(p_booking_ids) and f.type='event' and o.free_for_subscribers
       and exists (select 1 from mem_memberships m where m.account_id=p_account_id
-        and m.participant_id=b.participant_id and m.status='active');
+        and m.participant_id=b.participant_id and m.status='active')
+      and not exists (select 1 from mem_bookings x where x.occurrence_id=b.occurrence_id
+        and x.participant_id=b.participant_id and x.subscriber_gift and x.id<>b.id
+        and x.status in ('confirmed','pending_payment'));
+  -- An early-bird hold has already reserved early-bird stock. Refuse rather
+  -- than clear the flag, so capacity counts stay right (the hold is released).
+  if exists (select 1 from mem_gift_targets where early_bird) then
+    raise exception 'mem_gift_early_bird';
+  end if;
+  update mem_bookings b set price_paid_pence=0,subscriber_gift=true
+    where b.id in (select id from mem_gift_targets);
+  drop table mem_gift_targets;
   select coalesce(array_agg(id order by id),'{}'::uuid[]) into actual_ids
     from mem_bookings where id=any(p_booking_ids) and subscriber_gift;
   if actual_ids is distinct from (
