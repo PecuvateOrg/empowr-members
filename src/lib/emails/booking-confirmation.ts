@@ -64,42 +64,40 @@ function cancellationPolicyLine(
   const canMove = transferable && enrolmentScope === "per_occurrence";
   // A free subscriber place keeps its price when moved, so it only moves to
   // another free-for-subscribers date (lib/booking-transfer.ts).
-  const allGifts = free && giftCount > 0 && giftCount === places;
+  const allGifts = giftCount > 0 && giftCount === places;
   const moveLine = canMove
-    ? allGifts
-      ? ` You can also move it once to another date of the same session that's free for subscribers, as long as both dates are at least ${TRANSFER_CUTOFF_HOURS} hours away.`
-      : ` You can also move it once to another date of the same session, as long as both dates are at least ${TRANSFER_CUTOFF_HOURS} hours away.`
+    ? ` You can also move it once to another date of the same session${allGifts ? " that's free for subscribers" : ""}, as long as both dates are at least ${TRANSFER_CUTOFF_HOURS} hours away.`
     : "";
-  // Mixed group: paid places follow the normal line below, free subscriber
-  // places can't be cancelled online and only move to free dates.
-  // Mixed group: paid places follow the normal line below. Free places
-  // can't be cancelled online; free subscriber places only move to free dates.
-  const giftNote = !free && freeCount > 0
-    ? ` Free places aren't refunded and can't be cancelled online: let us know through our <a href="${membersUrl(
-        "/contact"
-      )}" style="color:${EMAIL_BRAND.blue};text-decoration:none;">contact form</a>.${canMove && giftCount > 0 ? " Free subscriber places can only move to another date that's free for subscribers." : ""}`
+  const giftMoveNote = canMove && giftCount > 0 && !allGifts
+    ? " Free subscriber places can only move to another date that's free for subscribers."
     : "";
+  const contactLink = `<a href="${membersUrl(
+    "/contact"
+  )}" style="color:${EMAIL_BRAND.blue};text-decoration:none;">contact form</a>`;
+  // Paid groups that also hold free places (gift or 100% code): the online
+  // cancel refuses 0p bookings, so those go through the contact form.
+  const freeNote = freeCount > 0
+    ? ` Free places aren't refunded and can't be cancelled online: let us know through our ${contactLink}.`
+    : "";
+  // Credit-paid parts go back as credit, not to the card (cancel route).
+  const refund = "we'll refund what you paid: card payments go back to your card and credit back to your account";
+  const bookingsLink = `<a href="${membersUrl(
+    "/bookings"
+  )}" style="color:${EMAIL_BRAND.blue};text-decoration:none;">your bookings</a>`;
 
-  // A free place (subscriber gift, 100% code) has nothing to refund, and the
-  // online cancel refuses £0 bookings, so point to the contact form.
+  // Every place is free (subscriber gift, 100% code): nothing to refund.
   if (free) {
-    return `Can't make it? Let us know through our <a href="${membersUrl(
-      "/contact"
-    )}" style="color:${EMAIL_BRAND.blue};text-decoration:none;">contact form</a> so someone else can have the place. Nothing was charged, so there's nothing to refund.${moveLine}`;
+    return `Can't make it? Let us know through our ${contactLink} so someone else can have the place. Nothing was charged, so there's nothing to refund.${moveLine}${giftMoveNote}`;
   }
 
   // A course is cancellable, but the cutoff runs from the start of the
   // COURSE, not of a single class — and individual classes inside it can
   // never be moved or cancelled separately (Programme Policies v1.2 §5).
   if (enrolmentScope === "per_run") {
-    return `Need to cancel? You can cancel this course yourself from <a href="${membersUrl(
-      "/bookings"
-    )}" style="color:${EMAIL_BRAND.blue};text-decoration:none;">your bookings</a> up to <strong>${CANCELLATION_CUTOFF_HOURS} hours</strong> before the course begins, and we'll refund the full amount to your card. Individual classes inside a course can't be moved or cancelled separately — it's sold as a block.`;
+    return `Need to cancel? You can cancel this course yourself from ${bookingsLink} up to <strong>${CANCELLATION_CUTOFF_HOURS} hours</strong> before the course begins, and ${refund}. Individual classes inside a course can't be moved or cancelled separately — it's sold as a block.${freeNote}`;
   }
 
-  return `Need to cancel? You can cancel this booking yourself from <a href="${membersUrl(
-    "/bookings"
-  )}" style="color:${EMAIL_BRAND.blue};text-decoration:none;">your bookings</a> up to <strong>${CANCELLATION_CUTOFF_HOURS} hours</strong> before the session, and we'll refund ${freeCount > 0 ? "what you paid" : "the full amount to your card"}. Inside ${CANCELLATION_CUTOFF_HOURS} hours we can't refund the space.${moveLine}${giftNote}`;
+  return `Need to cancel? You can cancel this booking yourself from ${bookingsLink} up to <strong>${CANCELLATION_CUTOFF_HOURS} hours</strong> before the session, and ${refund}. Inside ${CANCELLATION_CUTOFF_HOURS} hours we can't refund the space.${moveLine}${freeNote}${giftMoveNote}`;
 }
 
 function bookingGroup(group: BookingOrderEmailGroup, showHeading: boolean): string {

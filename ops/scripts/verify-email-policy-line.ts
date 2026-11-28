@@ -226,16 +226,30 @@ test('a mixed group on a non-transferable offering says nothing about moving fre
   assert.ok(!html.includes('only move to another date'))
 })
 
-test('an all-paid group is unchanged: full amount, no subscriber note', () => {
+test('an all-paid group: refund wording names card and credit, no free-place note', () => {
   const html = renderGroup(1600, 0)
-  assert.ok(html.includes('refund the full amount'))
+  assert.ok(html.includes('card payments go back to your card and credit back to your account'))
   assert.ok(!html.includes('Free places'))
 })
 
-test('a free group mixing a subscriber gift and a 100% code keeps the ordinary move line', () => {
+test('a free group mixing a subscriber gift and a 100% code limits only the gift place', () => {
   const html = renderGroup(0, 1, true, 2)
-  assert.ok(html.includes(MOVE_PHRASE))
-  assert.ok(!html.includes("that's free for subscribers"))
+  assert.ok(html.includes('another date of the same session, as long as'), 'the code place moves to any date')
+  assert.ok(html.includes("Free subscriber places can only move to another date that's free for subscribers"))
+})
+
+test('a paid course with a free place routes it to the contact form', () => {
+  const html = buildBookingConfirmationEmail({
+    groups: [{
+      offeringTitle: 'Test Course', when: 'Block 1', venue: null, kitList: null,
+      participantNames: ['Alfie Barnes', 'Bea Barnes'],
+      tickets: [{ name: 'Alfie Barnes', url: 'https://example.test/ticket/1' }, { name: 'Bea Barnes', url: 'https://example.test/ticket/2' }],
+      amountPaidPence: 9000, refundPolicy: 'standard', transferable: true, enrolmentScope: 'per_run', freePlaceCount: 1,
+    }],
+    amountPaidPence: 9000,
+  }).html
+  assert.ok(html.includes("Free places aren't refunded"))
+  assert.ok(!html.includes('full amount to your card'))
 })
 
 test('a paid group with a 100% code place routes that place to the contact form', () => {
