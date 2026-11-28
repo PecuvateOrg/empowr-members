@@ -640,7 +640,7 @@ export const TOOLS: Record<string, Tool> = {
       if (o.status === "cancelled_by_empowr") throw new ToolRefusal("This session is already cancelled.");
       const { data: rows, error: be } = await db
         .from("mem_bookings")
-        .select("account_id, status, source, price_paid_pence")
+        .select("account_id, status, source, price_paid_pence, subscriber_gift")
         .eq("occurrence_id", args.session_id)
         .in("status", ["confirmed", "pending_payment"]);
       if (be) throw new Error(`bookings read failed: ${be.message}`);
@@ -653,8 +653,8 @@ export const TOOLS: Record<string, Tool> = {
         families: new Set(confirmed.map((b) => b.account_id)).size,
         paid_bookings: paid.length,
         credit_for_paid_pence: paid.reduce((t, b) => t + (b.price_paid_pence ?? 0), 0),
-        subscriber_bookings: confirmed.filter((b) => b.source === "member" && !b.price_paid_pence).length,
-        free_bookings: confirmed.filter((b) => !(b.source === "member") && !b.price_paid_pence).length,
+        subscriber_bookings: confirmed.filter((b) => b.source === "member" && !b.price_paid_pence && !b.subscriber_gift).length,
+        free_bookings: confirmed.filter((b) => (!(b.source === "member") || b.subscriber_gift) && !b.price_paid_pence).length,
         unpaid_holds_released: bookings.length - confirmed.length,
         outcome: args.outcome,
         sessions_in_month: null as number | null,
