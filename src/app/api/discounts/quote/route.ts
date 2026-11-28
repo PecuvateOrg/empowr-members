@@ -41,12 +41,12 @@ export async function POST(request: Request) {
       subscribed = new Set((memberships ?? []).map(m => m.participant_id as string));
     }
     const gifts = item.participant_ids.filter(id => occurrence && target.free_for_subscribers && target.offering.type === "event" && subscribed.has(id));
-    if (gifts.length && item.early_bird) {
-      return NextResponse.json({ error: "Subscriber places are free, so they can't use an early-bird ticket. Choose a standard ticket for them." }, { status: 409 });
-    }
     const expected = item.subscriber_gift_ids ?? [];
     if (gifts.length !== expected.length || gifts.some(id => !expected.includes(id))) {
       return NextResponse.json({ error: "Subscriber eligibility has changed. Edit this session in your basket first." }, { status: 409 });
+    }
+    if (gifts.length && item.early_bird) {
+      return NextResponse.json({ error: "Subscriber places are free, so they can't use an early-bird ticket. Choose a standard ticket for them." }, { status: 409 });
     }
     const paidPlaces = item.participant_ids.length - gifts.length;
     subtotal += price * paidPlaces;

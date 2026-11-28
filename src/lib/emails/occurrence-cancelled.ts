@@ -37,7 +37,7 @@ export function buildOccurrenceCancelledEmail(
   // A free place (subscriber gift, 100% code) gets neither refund nor credit.
   const free = data.freePlaces === true;
   const outcomeLine = free
-    ? "Nothing was charged for this place, so there's nothing to refund."
+    ? `Nothing was charged for ${data.participantNames.length > 1 ? "these places" : "this place"}, so there's nothing to refund.`
     : outcome.kind === "refund"
       ? `We've submitted a card refund of <strong>${esc(
           formatPrice(outcome.amountPence)
