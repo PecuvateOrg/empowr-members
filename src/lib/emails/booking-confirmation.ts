@@ -63,6 +63,14 @@ function cancellationPolicyLine(
       ? ` You can also move it once to another date of the same session, as long as both dates are at least ${TRANSFER_CUTOFF_HOURS} hours away.`
       : "";
 
+  // A free place (subscriber gift, 100% code) has nothing to refund, and the
+  // online cancel refuses £0 bookings, so point to the contact form.
+  if (free) {
+    return `Can't make it? Let us know through our <a href="${membersUrl(
+      "/contact"
+    )}" style="color:${EMAIL_BRAND.blue};text-decoration:none;">contact form</a> so someone else can have the place. Nothing was charged, so there's nothing to refund.${moveLine}`;
+  }
+
   // A course is cancellable, but the cutoff runs from the start of the
   // COURSE, not of a single class — and individual classes inside it can
   // never be moved or cancelled separately (Programme Policies v1.2 §5).
@@ -72,12 +80,6 @@ function cancellationPolicyLine(
     )}" style="color:${EMAIL_BRAND.blue};text-decoration:none;">your bookings</a> up to <strong>${CANCELLATION_CUTOFF_HOURS} hours</strong> before the course begins, and we'll refund the full amount to your card. Individual classes inside a course can't be moved or cancelled separately — it's sold as a block.`;
   }
 
-  // A free place (subscriber gift, 100% code) has nothing to refund.
-  if (free && enrolmentScope === "per_occurrence") {
-    return `Can't make it? Please cancel from <a href="${membersUrl(
-      "/bookings"
-    )}" style="color:${EMAIL_BRAND.blue};text-decoration:none;">your bookings</a> up to <strong>${CANCELLATION_CUTOFF_HOURS} hours</strong> before the session so someone else can have the place. Nothing was charged, so there's nothing to refund.${moveLine}`;
-  }
 
   return `Need to cancel? You can cancel this booking yourself from <a href="${membersUrl(
     "/bookings"

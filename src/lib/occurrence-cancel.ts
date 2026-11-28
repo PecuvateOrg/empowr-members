@@ -228,6 +228,9 @@ export async function cancelOccurrence(id: string, input: CancelOccurrenceInput,
           ? { kind: "refund", amountPence: group.total, creditPence: group.credit }
           : { kind: "credit", amountPence: group.total, expiresOn: expiresOn! },
       reason: reason ?? undefined,
+      freePlaces: succeeded
+        .filter(item => item.booking.account_id === accountId)
+        .every(item => item.booking.subscriber_gift || item.booking.discount_code_id),
       creditExplanations: succeeded
         .filter(item => item.booking.account_id === accountId && subscriberCredits.has(item.booking.id))
         .map(item => `${item.booking.participant?.name ?? "Subscriber"}: ${subscriberCredits.get(item.booking.id)!.explanation}`),

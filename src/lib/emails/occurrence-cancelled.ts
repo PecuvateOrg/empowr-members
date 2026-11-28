@@ -23,6 +23,9 @@ export type OccurrenceCancelledEmailData = Pick<
   /** Optional line from the admin, e.g. "due to the venue closure". */
   reason?: string;
   creditExplanations?: string[];
+  /** Every place was free (subscriber gift or 100% code): no refund, no credit.
+   *  Not inferred from a £0 total, which a subscription session also has. */
+  freePlaces?: boolean;
 };
 
 export function buildOccurrenceCancelledEmail(
@@ -32,7 +35,7 @@ export function buildOccurrenceCancelledEmail(
   const { outcome } = data;
 
   // A free place (subscriber gift, 100% code) gets neither refund nor credit.
-  const free = outcome.amountPence === 0 && !(outcome.kind === "refund" && outcome.creditPence);
+  const free = data.freePlaces === true;
   const outcomeLine = free
     ? "Nothing was charged for this place, so there's nothing to refund."
     : outcome.kind === "refund"

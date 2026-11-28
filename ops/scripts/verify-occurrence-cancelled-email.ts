@@ -12,7 +12,7 @@ test("Empowr cancelling a free place says nothing was charged, never £0 credit"
     { kind: "credit" as const, amountPence: 0, expiresOn: "2027-11-28" },
     { kind: "refund" as const, amountPence: 0 },
   ]) {
-    const { html } = buildOccurrenceCancelledEmail({ ...base, outcome });
+    const { html } = buildOccurrenceCancelledEmail({ ...base, outcome, freePlaces: true });
     assert.match(html, /Nothing was charged for this place/);
     assert.doesNotMatch(html, /£0/);
     assert.doesNotMatch(html, /Credited|Refunded|expires on/);
@@ -24,4 +24,9 @@ test("Empowr cancelling a paid place still states the credit and its expiry", ()
   assert.match(html, /£5/);
   assert.match(html, /Credited/);
   assert.match(html, /expires on/);
+});
+
+test("a £0 subscription session is not called free (no flag, no 'nothing was charged')", () => {
+  const { html } = buildOccurrenceCancelledEmail({ ...base, outcome: { kind: "refund", amountPence: 0 } });
+  assert.doesNotMatch(html, /Nothing was charged/);
 });
