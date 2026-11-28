@@ -26,6 +26,10 @@ const fromSrc = createRequire(new URL("../../src/package.json", import.meta.url)
 const { PGlite } = await import(
   pathToFileURL(fromSrc.resolve("@electric-sql/pglite")).href
 );
+// The ECCP staffing schema uses an exclusion constraint, which needs btree_gist.
+const { btree_gist } = await import(
+  pathToFileURL(fromSrc.resolve("@electric-sql/pglite/contrib/btree_gist")).href
+);
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 // EMPOWR_LEDGER_DIR lets a git worktree (nested under .claude/worktrees/, where the
@@ -42,6 +46,7 @@ const LEDGER = process.env.EMPOWR_LEDGER_DIR
 export const LEDGER_AVAILABLE = existsSync(LEDGER);
 
 const SUPABASE_STUBS = `
+  create schema if not exists extensions;
   create role anon; create role authenticated; create role service_role bypassrls;
   create schema auth;
   create table auth.users(id uuid primary key, email text, raw_user_meta_data jsonb,
@@ -141,7 +146,7 @@ async function seedReferencedStaff(db, sql) {
  *  Any file that fails to apply THROWS — a silently skipped migration is the
  *  exact false green this harness exists to avoid. */
 export async function loadSchema({ inputs = [] } = {}) {
-  const db = new PGlite();
+  const db = new PGlite({ extensions: { btree_gist } });
   await db.exec(SUPABASE_STUBS);
   const files = readdirSync(LEDGER).filter((f) => f.endsWith(".sql")).sort();
   for (const f of files) {

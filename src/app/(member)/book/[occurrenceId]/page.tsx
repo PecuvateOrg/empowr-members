@@ -13,6 +13,7 @@ import { BookingForm } from "@/components/booking/BookingForm";
 import { isRollerCamp } from "@/lib/roller-equipment";
 import { offersOccurrenceHire } from "@/lib/skate-jam-hire";
 import { readSkateJamAvailability } from "@/lib/skate-jam-hire-server";
+import { activeMembershipsForAccount } from "@/lib/membership";
 import { PolicyNotice } from "@/components/catalogue/PolicyNotice";
 
 export const dynamic = "force-dynamic";
@@ -49,6 +50,14 @@ export default async function BookOccurrencePage({
     new Date(occurrence.starts_at),
     { offering_id: offering.id, starts_at: occurrence.starts_at }
   );
+
+  const giftIds = occurrence.free_for_subscribers && offering.type === "event"
+    // A failed read shows paid prices only; checkout re-checks eligibility.
+    ? new Set((await activeMembershipsForAccount(authed.account.id).catch((e) => {
+        console.error("booking page membership read failed", e);
+        return [];
+      })).map(m => m.participant_id))
+    : new Set<string>();
 
   // Degrades to "no early bird" on a failed read rather than 404ing the
   // booking page over a discount — and that is the safe direction: showing
@@ -93,6 +102,7 @@ export default async function BookOccurrencePage({
           {formatPrice(offering.price_pence)} per place ·{" "}
           {formatAgeRange(offering.age_min, offering.age_max)}
         </p>
+        {occurrence.free_for_subscribers && <p className="text-sm font-bold text-blue-dark">Free entry for active subscribed skaters. Reserve your place below.</p>}
         {earlyBird && (
           <p className="text-sm font-bold text-blue-dark">
             Early bird {formatPrice(earlyBird.pricePence)}
@@ -120,7 +130,7 @@ export default async function BookOccurrencePage({
                 : null,
               bookingPath: `/book/${occurrence.id}`,
             }}
-            participants={participants}
+            participants={participants.map(p => ({ ...p, subscriberGift: giftIds.has(p.id) }))}
             pricePence={offering.price_pence}
             earlyBird={earlyBird}
             ageLabel={formatAgeRange(
