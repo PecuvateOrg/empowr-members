@@ -20,6 +20,7 @@ test('subscriber gifts: real PostgreSQL pricing, stale quotes, ownership and con
         credit_applied_pence integer default 0,discount_code_id uuid,price_paid_pence integer,early_bird boolean default false);
     `);
     await db.exec(readFileSync(new URL('../sql/subscriber-event-gifts.sql', import.meta.url), 'utf8'));
+    await db.exec(readFileSync(new URL('../sql/subscriber-event-gifts-early-bird.sql', import.meta.url), 'utf8'));
     await db.query('insert into mem_accounts values ($1),($2)', [uuid(1),uuid(2)]);
     await db.query("insert into mem_offerings values ($1,'event'),($2,'lesson')", [uuid(3),uuid(4)]);
     await db.query('insert into mem_occurrences values ($1,$2,true),($3,$2,false),($4,$5,true)', [uuid(5),uuid(3),uuid(6),uuid(7),uuid(4)]);
