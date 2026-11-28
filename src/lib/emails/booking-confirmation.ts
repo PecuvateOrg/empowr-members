@@ -51,7 +51,8 @@ export function venueLines(venue: EmailVenue | null): string {
 function cancellationPolicyLine(
   refundPolicy: "standard" | "non_refundable",
   transferable: boolean,
-  enrolmentScope: "per_occurrence" | "per_run"
+  enrolmentScope: "per_occurrence" | "per_run",
+  free = false
 ): string {
   if (refundPolicy === "non_refundable") {
     return `This session is <strong>non-refundable</strong> — it can't be cancelled or moved once booked, whatever notice is given.`;
@@ -61,6 +62,14 @@ function cancellationPolicyLine(
     transferable && enrolmentScope === "per_occurrence"
       ? ` You can also move it once to another date of the same session, as long as both dates are at least ${TRANSFER_CUTOFF_HOURS} hours away.`
       : "";
+
+  // A free place (subscriber gift, 100% code) has nothing to refund, and the
+  // online cancel refuses £0 bookings, so point to the contact form.
+  if (free) {
+    return `Can't make it? Let us know through our <a href="${membersUrl(
+      "/contact"
+    )}" style="color:${EMAIL_BRAND.blue};text-decoration:none;">contact form</a> so someone else can have the place. Nothing was charged, so there's nothing to refund.${moveLine}`;
+  }
 
   // A course is cancellable, but the cutoff runs from the start of the
   // COURSE, not of a single class — and individual classes inside it can
@@ -114,7 +123,7 @@ function bookingGroup(group: BookingOrderEmailGroup, showHeading: boolean): stri
 ${panel(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${summaryRows}</table>`)}
 ${kitBlock}
 ${ticketButtons}
-<p style="margin:16px 0;font-size:14px;line-height:1.6;color:${EMAIL_BRAND.mid};">${cancellationPolicyLine(group.refundPolicy, group.transferable, group.enrolmentScope)}</p>`;
+<p style="margin:16px 0;font-size:14px;line-height:1.6;color:${EMAIL_BRAND.mid};">${cancellationPolicyLine(group.refundPolicy, group.transferable, group.enrolmentScope, group.amountPaidPence === 0)}</p>`;
 }
 
 export function buildBookingConfirmationEmail(

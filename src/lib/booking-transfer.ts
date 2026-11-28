@@ -27,6 +27,8 @@ export type TransferBooking = {
   startsAt: string;
   endsAt: string;
   transferredAt: string | null;
+  /** A free subscriber place may only move to another free-for-subscribers date. */
+  subscriberGift: boolean;
   participantId: string;
   participantName: string;
   participantDob: string | null;
@@ -51,6 +53,7 @@ type BookingQueryRow = {
   status: string;
   occurrence_id: string | null;
   transferred_at: string | null;
+  subscriber_gift: boolean | null;
   participant: { id: string; name: string; dob: string | null } | null;
   occurrence: {
     starts_at: string;
@@ -79,7 +82,7 @@ export async function loadTransferBooking(
   const { data, error } = await service
     .from("mem_bookings")
     .select(
-      `id, status, occurrence_id, transferred_at,
+      `id, status, occurrence_id, transferred_at, subscriber_gift,
        participant:mem_participants(id, name, dob),
        occurrence:mem_occurrences(starts_at, ends_at,
          offering:mem_offerings(id, title, transferable, enrolment_scope, age_min, age_max))`
@@ -105,6 +108,7 @@ export async function loadTransferBooking(
     startsAt: row.occurrence.starts_at,
     endsAt: row.occurrence.ends_at,
     transferredAt: row.transferred_at,
+    subscriberGift: row.subscriber_gift === true,
     participantId: row.participant.id,
     participantName: row.participant.name,
     participantDob: row.participant.dob,
@@ -141,13 +145,18 @@ export async function listTransferTargets(
     Date.now() + TRANSFER_CUTOFF_HOURS * 60 * 60 * 1000
   ).toISOString();
 
-  const { data, error } = await service
+  let query = service
     .from("mem_occurrences")
     .select("id, starts_at, ends_at")
     .eq("offering_id", booking.offeringId)
     .eq("status", "scheduled")
     .gte("starts_at", earliest)
-    .neq("id", booking.occurrenceId)
+    .neq("id", booking.occurrenceId);
+  // Moving keeps the price, so a free subscriber place stays on free dates.
+  // Member path only, on purpose: staff moving a place via the admin transfer
+  // is a deliberate decision. No counterpart in mem_transfer_booking().
+  if (booking.subscriberGift) query = query.eq("free_for_subscribers", true);
+  const { data, error } = await query
     .order("starts_at", { ascending: true })
     .limit(limit * 3);
   if (error) {

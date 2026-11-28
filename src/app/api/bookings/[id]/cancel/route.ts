@@ -190,7 +190,7 @@ export async function POST(_request: Request, { params }: Params) {
     return NextResponse.json(
       {
         error:
-          "This booking can't be cancelled online — please email enquiries@empowrcic.org and we'll sort it out.",
+          "This booking can't be cancelled online. Please let us know through the contact form at members.empowrcic.org/contact and we'll sort it out.",
       },
       { status: 409 }
     );
