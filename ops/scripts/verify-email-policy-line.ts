@@ -213,7 +213,8 @@ test('a 100% code group (no gifts) keeps the ordinary move line', () => {
 test('a mixed free + paid group refunds only what was paid and routes free places to the form', () => {
   const html = renderGroup(800, 1)
   assert.ok(html.includes('refund what you paid'))
-  assert.ok(html.indexOf("Free subscriber places can only move") < html.indexOf("Free places aren't refunded"), 'move limit sits next to the move line')
+  const moveAt = html.indexOf("Free subscriber places can only move"), refundAt = html.indexOf("Free places aren't refunded")
+  assert.ok(moveAt >= 0 && refundAt >= 0 && moveAt < refundAt, 'move limit sits next to the move line')
   assert.ok(html.includes("Free places aren't refunded"))
   assert.ok(html.includes('/contact'))
   assert.ok(html.includes("Free subscriber places can only move to another date that's free for subscribers"))
