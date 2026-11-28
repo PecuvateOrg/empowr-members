@@ -153,6 +153,8 @@ export async function listTransferTargets(
     .gte("starts_at", earliest)
     .neq("id", booking.occurrenceId);
   // Moving keeps the price, so a free subscriber place stays on free dates.
+  // Member path only, on purpose: staff moving a place via the admin transfer
+  // is a deliberate decision. No counterpart in mem_transfer_booking().
   if (booking.subscriberGift) query = query.eq("free_for_subscribers", true);
   const { data, error } = await query
     .order("starts_at", { ascending: true })

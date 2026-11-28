@@ -30,3 +30,10 @@ test("a £0 subscription session is not called free (no flag, no 'nothing was ch
   const { html } = buildOccurrenceCancelledEmail({ ...base, outcome: { kind: "refund", amountPence: 0 } });
   assert.doesNotMatch(html, /Nothing was charged/);
 });
+
+test("a part-discounted paid place keeps its refund row (freePlaces false)", () => {
+  const { html } = buildOccurrenceCancelledEmail({ ...base, outcome: { kind: "refund", amountPence: 800 }, freePlaces: false });
+  assert.match(html, /Refunded/);
+  assert.match(html, /£8/);
+  assert.doesNotMatch(html, /Nothing was charged/);
+});

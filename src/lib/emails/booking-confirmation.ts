@@ -80,7 +80,6 @@ function cancellationPolicyLine(
     )}" style="color:${EMAIL_BRAND.blue};text-decoration:none;">your bookings</a> up to <strong>${CANCELLATION_CUTOFF_HOURS} hours</strong> before the course begins, and we'll refund the full amount to your card. Individual classes inside a course can't be moved or cancelled separately — it's sold as a block.`;
   }
 
-
   return `Need to cancel? You can cancel this booking yourself from <a href="${membersUrl(
     "/bookings"
   )}" style="color:${EMAIL_BRAND.blue};text-decoration:none;">your bookings</a> up to <strong>${CANCELLATION_CUTOFF_HOURS} hours</strong> before the session, and we'll refund the full amount to your card. Inside ${CANCELLATION_CUTOFF_HOURS} hours we can't refund the space.${moveLine}`;
