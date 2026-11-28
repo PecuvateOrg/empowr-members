@@ -279,7 +279,7 @@ test("a card booking with no payment intent is refused truthfully, and NOTHING i
   booking.stripe_payment_intent_id = null;
   const { response, body } = await cancel();
   assert.equal(response.status, 409);
-  assert.match(String(body.error), /enquiries@empowrcic\.org/);
+  assert.match(String(body.error), /members\.empowrcic\.org\/contact/);
   assert.deepEqual(rpcCalls, [], "no refund may be claimed for a booking that cannot be refunded");
   assert.equal(refundCreates.length, 0);
 });
