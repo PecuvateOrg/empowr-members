@@ -185,3 +185,48 @@ test('a course made free by a code promises no card refund either', () => {
   assert.ok(html.includes('/contact'), 'points to the contact form, since online cancel refuses £0')
   assert.ok(!html.includes(MOVE_PHRASE), 'courses never get the move line')
 })
+
+function renderGroup(amountPaidPence: number, subscriberGiftCount: number, transferable = true): string {
+  return buildBookingConfirmationEmail({
+    groups: [{
+      offeringTitle: 'Test Event', when: 'Mon 13 Jul, 4:00–5:00pm', venue: null, kitList: null,
+      participantNames: ['Alfie Barnes', 'Bea Barnes'],
+      tickets: [{ name: 'Alfie Barnes', url: 'https://example.test/ticket/1' }, { name: 'Bea Barnes', url: 'https://example.test/ticket/2' }],
+      amountPaidPence, refundPolicy: 'standard', transferable, enrolmentScope: 'per_occurrence', subscriberGiftCount,
+    }],
+    amountPaidPence,
+  }).html
+}
+
+test('an all-free subscriber group only offers moves to free subscriber dates', () => {
+  const html = renderGroup(0, 2)
+  assert.ok(html.includes("that's free for subscribers"))
+  assert.ok(html.includes('/contact'))
+})
+
+test('a 100% code group (no gifts) keeps the ordinary move line', () => {
+  const html = renderGroup(0, 0)
+  assert.ok(html.includes(MOVE_PHRASE))
+  assert.ok(!html.includes('free for subscribers'))
+})
+
+test('a mixed free + paid group refunds only what was paid and routes free places to the form', () => {
+  const html = renderGroup(800, 1)
+  assert.ok(!html.includes('refund the full amount'))
+  assert.ok(html.includes('refund what you paid'))
+  assert.ok(html.includes("Free subscriber places aren't refunded"))
+  assert.ok(html.includes('/contact'))
+  assert.ok(html.includes("only move to another date that's free for subscribers"))
+})
+
+test('a mixed group on a non-transferable offering says nothing about moving free places', () => {
+  const html = renderGroup(800, 1, false)
+  assert.ok(html.includes("Free subscriber places aren't refunded"))
+  assert.ok(!html.includes('only move to another date'))
+})
+
+test('an all-paid group is unchanged: full amount, no subscriber note', () => {
+  const html = renderGroup(1600, 0)
+  assert.ok(html.includes('refund the full amount'))
+  assert.ok(!html.includes('Free subscriber places'))
+})
