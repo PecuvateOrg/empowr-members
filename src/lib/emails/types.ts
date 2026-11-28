@@ -59,6 +59,11 @@ export type BookingEmailSummary = {
   /** Courses are sold as one block and cannot be moved a date at a time,
    *  so they never get the move line even when the flag is on. */
   enrolmentScope: "per_occurrence" | "per_run";
+  /** Free subscriber places in this group. They can't be cancelled online
+   *  and only move to another free-for-subscribers date. */
+  subscriberGiftCount?: number;
+  /** Places that cost nothing (gifts and 100% codes): the online cancel refuses them. */
+  freePlaceCount?: number;
 };
 
 /** A paid Checkout can now contain several distinct sessions. Each group

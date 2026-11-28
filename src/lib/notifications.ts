@@ -54,6 +54,7 @@ type BookingRow = {
   id: string;
   account_id: string;
   price_paid_pence: number | null;
+  subscriber_gift: boolean | null;
   source: "online" | "walk_in" | "member";
   participant: { name: string } | null;
   occurrence: {
@@ -73,7 +74,7 @@ type BookingRow = {
 };
 
 const BOOKING_EMAIL_SELECT = `
-  id, account_id, price_paid_pence, source,
+  id, account_id, price_paid_pence, subscriber_gift, source,
   participant:mem_participants(name),
   occurrence:mem_occurrences(
     id, starts_at, ends_at,
@@ -162,6 +163,8 @@ function summariseRows(rows: BookingRow[]): BookingOrderEmailSummary | null {
       refundPolicy: offering.refund_policy,
       transferable: offering.transferable,
       enrolmentScope: offering.enrolment_scope,
+      subscriberGiftCount: groupRows.filter((row) => row.subscriber_gift).length,
+      freePlaceCount: groupRows.filter((row) => (row.price_paid_pence ?? 0) === 0).length,
     });
   }
   if (groups.length === 0) return null;

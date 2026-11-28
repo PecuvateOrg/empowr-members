@@ -146,6 +146,7 @@ export default async function BookOccurrencePage({
           refundPolicy={offering.refund_policy}
           transferable={offering.transferable}
           enrolmentScope={offering.enrolment_scope}
+          freeForSubscribers={occurrence.free_for_subscribers}
         />
       </div>
     </main>
