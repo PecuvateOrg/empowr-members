@@ -166,7 +166,7 @@ test('a free place (subscriber gift, 100% code) promises no card refund', () => 
     amountPaidPence: 0,
   }
   const html = buildBookingConfirmationEmail(summary).html
-  assert.ok(!html.includes('refund the full amount to your card'), 'no card refund for a free place')
+  assert.ok(!html.includes('card payments go back to your card'), 'no refund promise for a free place')
   assert.ok(html.includes("Nothing was charged, so there's nothing to refund"))
   assert.ok(html.includes(MOVE_PHRASE), 'the move line still applies')
 })
@@ -181,7 +181,7 @@ test('a course made free by a code promises no card refund either', () => {
     amountPaidPence: 0,
   }
   const html = buildBookingConfirmationEmail(summary).html
-  assert.ok(!html.includes('refund the full amount to your card'))
+  assert.ok(!html.includes('card payments go back to your card'))
   assert.ok(html.includes('/contact'), 'points to the contact form, since online cancel refuses £0')
   assert.ok(!html.includes(MOVE_PHRASE), 'courses never get the move line')
 })
@@ -212,12 +212,12 @@ test('a 100% code group (no gifts) keeps the ordinary move line', () => {
 
 test('a mixed free + paid group refunds only what was paid and routes free places to the form', () => {
   const html = renderGroup(800, 1)
-  assert.ok(!html.includes('refund the full amount'))
   assert.ok(html.includes('refund what you paid'))
+  assert.ok(html.indexOf("Free subscriber places can only move") < html.indexOf("Free places aren't refunded"), 'move limit sits next to the move line')
   assert.ok(html.includes("Free places aren't refunded"))
   assert.ok(html.includes('/contact'))
   assert.ok(html.includes("Free subscriber places can only move to another date that's free for subscribers"))
-  assert.ok(!html.includes('what you paid to your card'), 'credit-paid parts return as credit, not card')
+  assert.ok(html.includes('credit back to your account'), 'credit-paid parts return as credit, not card')
 })
 
 test('a mixed group on a non-transferable offering says nothing about moving free places', () => {
@@ -249,7 +249,8 @@ test('a paid course with a free place routes it to the contact form', () => {
     amountPaidPence: 9000,
   }).html
   assert.ok(html.includes("Free places aren't refunded"))
-  assert.ok(!html.includes('full amount to your card'))
+  assert.ok(html.includes('credit back to your account'))
+  assert.ok(!html.includes('move it once'), 'courses never move')
 })
 
 test('a paid group with a 100% code place routes that place to the contact form', () => {

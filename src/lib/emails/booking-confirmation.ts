@@ -97,7 +97,7 @@ function cancellationPolicyLine(
     return `Need to cancel? You can cancel this course yourself from ${bookingsLink} up to <strong>${CANCELLATION_CUTOFF_HOURS} hours</strong> before the course begins, and ${refund}. Individual classes inside a course can't be moved or cancelled separately — it's sold as a block.${freeNote}`;
   }
 
-  return `Need to cancel? You can cancel this booking yourself from ${bookingsLink} up to <strong>${CANCELLATION_CUTOFF_HOURS} hours</strong> before the session, and ${refund}. Inside ${CANCELLATION_CUTOFF_HOURS} hours we can't refund the space.${moveLine}${freeNote}${giftMoveNote}`;
+  return `Need to cancel? You can cancel this booking yourself from ${bookingsLink} up to <strong>${CANCELLATION_CUTOFF_HOURS} hours</strong> before the session, and ${refund}. Inside ${CANCELLATION_CUTOFF_HOURS} hours we can't refund the space.${moveLine}${giftMoveNote}${freeNote}`;
 }
 
 function bookingGroup(group: BookingOrderEmailGroup, showHeading: boolean): string {

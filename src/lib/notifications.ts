@@ -164,7 +164,7 @@ function summariseRows(rows: BookingRow[]): BookingOrderEmailSummary | null {
       transferable: offering.transferable,
       enrolmentScope: offering.enrolment_scope,
       subscriberGiftCount: groupRows.filter((row) => row.subscriber_gift).length,
-      freePlaceCount: groupRows.filter((row) => row.price_paid_pence === 0).length,
+      freePlaceCount: groupRows.filter((row) => (row.price_paid_pence ?? 0) === 0).length,
     });
   }
   if (groups.length === 0) return null;
