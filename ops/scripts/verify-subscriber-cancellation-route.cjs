@@ -43,6 +43,7 @@ async function cancel({ source = 'member', price = 0, covered = true, issueFails
     'node:crypto': require('node:crypto'),
     'next/server': { NextResponse: { json: (data, init) => ({ data, status: init?.status ?? 200 }) } },
     '@/lib/supabase/service': { createServiceClient: () => service },
+    '@/lib/cancellation-closure': compile('../../src/lib/cancellation-closure.ts', { '@/lib/format': { formatPrice: p => `£${(p / 100).toFixed(2)}` } }),
     '@/lib/credits': { refundBooking() { throw new Error('Unexpected refund'); } },
     '@/lib/membership': {
       coverForOccurrence: async () => covered ? [{ participant_id: 'participant', account_id: 'account', plan_id: 'plan' }] : [],

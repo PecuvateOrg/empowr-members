@@ -7,6 +7,7 @@ import type { AdminOccurrence, AdminVenue } from "@/lib/admin-data";
 import { EMPTY_TALLY, hasHistory, occupied } from "@/lib/booking-tally";
 import type { OccurrenceInput } from "@/lib/validation";
 import { Button, FormNotice, Textarea, Label } from "@/components/ui/form";
+import { closureRefusal } from "@/lib/cancellation-closure";
 import { formatOccurrence } from "@/lib/format";
 import { OccurrenceForm } from "@/components/admin/OccurrenceForm";
 
@@ -166,10 +167,17 @@ function OccurrenceRow({
   const [result, setResult] = useState<string | null>(null);
 
   async function doCancel(outcome: NonNullable<typeof submitting>) {
-    if (outcome === "closure" && !window.confirm("Cancel this date and notify booked families without issuing any refund or credit note?")) return;
     setSubmitting(outcome);
     setError(null);
     try {
+      if (outcome === "closure") {
+        const preview = await fetch(`/api/admin/occurrences/${occurrence.id}/cancel`, { cache: "no-store" });
+        const summary = await preview.json();
+        if (!preview.ok) throw new Error(summary.error ?? "Could not check bookings.");
+        const refusal = closureRefusal(summary);
+        if (refusal) { setError(refusal); return; }
+        if (!window.confirm(`Cancel this date and notify ${summary.confirmed_bookings} booked skater(s) without compensation? Paid or payment-pending bookings: 0. Booking value forfeited: £0.00. Subscribers will receive no pro-rata credit.`)) return;
+      }
       const res = await fetch(`/api/admin/occurrences/${occurrence.id}/cancel`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -189,8 +197,8 @@ function OccurrenceRow({
       );
       onCancelled();
       setCancelling(false);
-    } catch {
-      setError("Could not cancel this session.");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not cancel this session.");
     } finally {
       setSubmitting(null);
     }
@@ -282,7 +290,9 @@ function OccurrenceRow({
             future bookings; the email explains the calculation and expiry.
             Refund everyone refunds paid bookings only; subscribers receive no
             refund or credit. Cancel without refund or credit is for closures and
-            membership break days and issues no compensation to any booking.
+            membership break days with only subscriber reservations or free bookings.
+            It is blocked if any booking is paid by card or credit note, or has a payment pending.
+            Subscribers receive no pro-rata credit with this option.
             Unpaid holds are released.
           </p>
           <div>

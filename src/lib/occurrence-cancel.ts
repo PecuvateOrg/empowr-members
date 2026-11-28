@@ -1,3 +1,4 @@
+import { closureExposure, closureRefusal, CLOSURE_BOOKING_COLUMNS } from "@/lib/cancellation-closure";
 import { randomUUID } from "node:crypto";
 import { refundBooking } from "@/lib/credits";
 import { coverForOccurrence, plansForOccurrence } from "@/lib/membership";
@@ -29,6 +30,7 @@ type BookingRow = {
   source: string;
   status: string;
   price_paid_pence: number | null;
+  credit_applied_pence: number | null;
   stripe_payment_intent_id: string | null;
   participant: { name: string } | null;
 };
@@ -70,7 +72,7 @@ export async function cancelOccurrence(id: string, input: CancelOccurrenceInput,
   const { data: bookingRows, error: bookingsError } = await service
     .from("mem_bookings")
     .select(
-      "id, account_id, participant_id, source, status, price_paid_pence, stripe_payment_intent_id, participant:mem_participants(name)"
+      "id, account_id, participant_id, source, status, price_paid_pence, credit_applied_pence, stripe_payment_intent_id, participant:mem_participants(name)"
     )
     .eq("occurrence_id", id)
     .in("status", ["confirmed", "pending_payment"]);
@@ -84,6 +86,11 @@ export async function cancelOccurrence(id: string, input: CancelOccurrenceInput,
   const bookings = (bookingRows ?? []) as unknown as BookingRow[];
   const confirmed = bookings.filter((b) => b.status === "confirmed");
   const pending = bookings.filter((b) => b.status === "pending_payment");
+
+  if (outcome === "closure") {
+    const refusal = closureRefusal(closureExposure(bookings));
+    if (refusal) return NextResponse.json({ error: refusal }, { status: 409 });
+  }
 
   // Resolve every subscriber before claiming the date. Missing/ambiguous
   // entitlement must not silently turn a promised credit into £0.
@@ -124,6 +131,24 @@ export async function cancelOccurrence(id: string, input: CancelOccurrenceInput,
       { error: "Could not cancel this session — please try again." },
       { status: 500 }
     );
+  }
+
+  if (outcome === "closure") {
+    // Claiming the occurrence closes sales under the same row lock used by
+    // booking holds. Re-read afterwards to catch holds created since preflight.
+    const latest = await service.from("mem_bookings").select(CLOSURE_BOOKING_COLUMNS)
+      .eq("occurrence_id", id).in("status", ["confirmed", "pending_payment"]);
+    const refusal = latest.error ? "Could not recheck bookings. Please try again."
+      : closureRefusal(closureExposure(latest.data ?? []));
+    if (refusal) {
+      const restored = await service.from("mem_occurrences").update({ status: occurrence.status })
+        .eq("id", id).eq("status", "cancelled_by_empowr");
+      if (restored.error) {
+        console.error("admin closure: could not restore date after safety refusal", id, restored.error);
+        return NextResponse.json({ error: "Cancellation stopped without changing bookings. The date could not be reopened; please check its status." }, { status: 500 });
+      }
+      return NextResponse.json({ error: refusal }, { status: latest.error ? 500 : 409 });
+    }
   }
 
   if (pending.length > 0) {

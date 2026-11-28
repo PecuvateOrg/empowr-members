@@ -8,7 +8,7 @@ import {
   ctaButton,
   esc,
   EMAIL_BRAND,
-} from "@/lib/email";
+} from "@/lib/emails/shell";
 import { formatPrice, formatDate } from "@/lib/format";
 import { membersUrl } from "@/lib/links";
 import type { BookingEmailSummary, BuiltEmail, CancellationOutcome } from "./types";
