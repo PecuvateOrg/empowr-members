@@ -155,3 +155,18 @@ test('the move sentence never appears for any shape that cannot move', () => {
     }
   }
 })
+
+test('a free place (subscriber gift, 100% code) promises no card refund', () => {
+  const summary: BookingOrderEmailSummary = {
+    groups: [{
+      offeringTitle: 'Test Offering', when: 'Mon 13 Jul, 4:00–5:00pm', venue: null, kitList: null,
+      participantNames: ['Alfie Barnes'], tickets: [{ name: 'Alfie Barnes', url: 'https://example.test/ticket/1' }],
+      amountPaidPence: 0, refundPolicy: 'standard', transferable: true, enrolmentScope: 'per_occurrence',
+    }],
+    amountPaidPence: 0,
+  }
+  const html = buildBookingConfirmationEmail(summary).html
+  assert.ok(!html.includes('refund the full amount to your card'), 'no card refund for a free place')
+  assert.ok(html.includes("Nothing was charged, so there's nothing to refund"))
+  assert.ok(html.includes(MOVE_PHRASE), 'the move line still applies')
+})

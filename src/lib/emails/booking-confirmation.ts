@@ -51,7 +51,8 @@ export function venueLines(venue: EmailVenue | null): string {
 function cancellationPolicyLine(
   refundPolicy: "standard" | "non_refundable",
   transferable: boolean,
-  enrolmentScope: "per_occurrence" | "per_run"
+  enrolmentScope: "per_occurrence" | "per_run",
+  free = false
 ): string {
   if (refundPolicy === "non_refundable") {
     return `This session is <strong>non-refundable</strong> — it can't be cancelled or moved once booked, whatever notice is given.`;
@@ -69,6 +70,13 @@ function cancellationPolicyLine(
     return `Need to cancel? You can cancel this course yourself from <a href="${membersUrl(
       "/bookings"
     )}" style="color:${EMAIL_BRAND.blue};text-decoration:none;">your bookings</a> up to <strong>${CANCELLATION_CUTOFF_HOURS} hours</strong> before the course begins, and we'll refund the full amount to your card. Individual classes inside a course can't be moved or cancelled separately — it's sold as a block.`;
+  }
+
+  // A free place (subscriber gift, 100% code) has nothing to refund.
+  if (free && enrolmentScope === "per_occurrence") {
+    return `Can't make it? Please cancel from <a href="${membersUrl(
+      "/bookings"
+    )}" style="color:${EMAIL_BRAND.blue};text-decoration:none;">your bookings</a> up to <strong>${CANCELLATION_CUTOFF_HOURS} hours</strong> before the session so someone else can have the place. Nothing was charged, so there's nothing to refund.${moveLine}`;
   }
 
   return `Need to cancel? You can cancel this booking yourself from <a href="${membersUrl(
@@ -114,7 +122,7 @@ function bookingGroup(group: BookingOrderEmailGroup, showHeading: boolean): stri
 ${panel(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${summaryRows}</table>`)}
 ${kitBlock}
 ${ticketButtons}
-<p style="margin:16px 0;font-size:14px;line-height:1.6;color:${EMAIL_BRAND.mid};">${cancellationPolicyLine(group.refundPolicy, group.transferable, group.enrolmentScope)}</p>`;
+<p style="margin:16px 0;font-size:14px;line-height:1.6;color:${EMAIL_BRAND.mid};">${cancellationPolicyLine(group.refundPolicy, group.transferable, group.enrolmentScope, group.amountPaidPence === 0)}</p>`;
 }
 
 export function buildBookingConfirmationEmail(

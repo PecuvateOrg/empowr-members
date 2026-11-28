@@ -31,8 +31,11 @@ export function buildOccurrenceCancelledEmail(
   const names = data.participantNames.map(esc).join(", ");
   const { outcome } = data;
 
-  const outcomeLine =
-    outcome.kind === "refund"
+  // A free place (subscriber gift, 100% code) gets neither refund nor credit.
+  const free = outcome.amountPence === 0 && !(outcome.kind === "refund" && outcome.creditPence);
+  const outcomeLine = free
+    ? "Nothing was charged for this place, so there's nothing to refund."
+    : outcome.kind === "refund"
       ? `We've submitted a card refund of <strong>${esc(
           formatPrice(outcome.amountPence)
         )}</strong> to your original payment method — no action needed. Card refunds usually land within 5–10 working days.${outcome.creditPence ? ` We have also returned ${esc(formatPrice(outcome.creditPence))} to your original credit notes, keeping their expiry dates.` : ""}`
@@ -48,7 +51,7 @@ export function buildOccurrenceCancelledEmail(
     detailRow("Session", esc(data.offeringTitle)),
     detailRow("Was booked", esc(data.when)),
     detailRow("Who", names),
-    detailRow(
+    free ? "" : detailRow(
       outcome.kind === "refund" ? "Refunded" : "Credited",
       esc(formatPrice(outcome.amountPence))
     ),
@@ -69,9 +72,9 @@ ${ctaButton("Book another session", membersUrl("/sessions"))}
   return {
     subject: `Session cancelled — ${data.offeringTitle}`,
     html: emailLayout(body, {
-      preheader: `We've had to cancel ${data.offeringTitle} on ${data.when} — you've been ${
-        outcome.kind === "refund" ? "refunded" : "credited"
-      }.`,
+      preheader: `We've had to cancel ${data.offeringTitle} on ${data.when}${
+        free ? "." : ` — you've been ${outcome.kind === "refund" ? "refunded" : "credited"}.`
+      }`,
       heading: "We've had to cancel a session",
     }),
   };
