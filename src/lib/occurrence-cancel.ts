@@ -30,6 +30,7 @@ type BookingRow = {
   status: string;
   price_paid_pence: number | null;
   subscriber_gift: boolean;
+  discount_code_id: string | null;
   stripe_payment_intent_id: string | null;
   participant: { name: string } | null;
 };
@@ -71,7 +72,7 @@ export async function cancelOccurrence(id: string, input: CancelOccurrenceInput,
   const { data: bookingRows, error: bookingsError } = await service
     .from("mem_bookings")
     .select(
-      "id, account_id, participant_id, source, status, price_paid_pence, subscriber_gift, stripe_payment_intent_id, participant:mem_participants(name)"
+      "id, account_id, participant_id, source, status, price_paid_pence, subscriber_gift, discount_code_id, stripe_payment_intent_id, participant:mem_participants(name)"
     )
     .eq("occurrence_id", id)
     .in("status", ["confirmed", "pending_payment"]);
@@ -90,8 +91,9 @@ export async function cancelOccurrence(id: string, input: CancelOccurrenceInput,
   // entitlement must not silently turn a promised credit into £0.
   const subscriberCredits = new Map<string, ReturnType<typeof subscriberCancellationCredit>>();
   if (outcome === "credit") {
-    // A free subscriber event ticket is £0 but not a subscription session: no credit.
-    const subscribers = confirmed.filter(b => b.source === "member" && !b.price_paid_pence && !b.subscriber_gift);
+    // £0 is not enough to mean a subscription session: a free subscriber event
+    // ticket and a booking made free by a discount code are also £0. No credit.
+    const subscribers = confirmed.filter(b => b.source === "member" && !b.price_paid_pence && !b.subscriber_gift && !b.discount_code_id);
     if (subscribers.length) {
       try {
         const [covers, plans] = await Promise.all([
