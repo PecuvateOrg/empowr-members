@@ -53,7 +53,9 @@ function cancellationPolicyLine(
   transferable: boolean,
   enrolmentScope: "per_occurrence" | "per_run",
   free = false,
-  giftCount = 0
+  giftCount = 0,
+  freeCount = 0,
+  places = 0
 ): string {
   if (refundPolicy === "non_refundable") {
     return `This session is <strong>non-refundable</strong> — it can't be cancelled or moved once booked, whatever notice is given.`;
@@ -62,7 +64,7 @@ function cancellationPolicyLine(
   const canMove = transferable && enrolmentScope === "per_occurrence";
   // A free subscriber place keeps its price when moved, so it only moves to
   // another free-for-subscribers date (lib/booking-transfer.ts).
-  const allGifts = free && giftCount > 0;
+  const allGifts = free && giftCount > 0 && giftCount === places;
   const moveLine = canMove
     ? allGifts
       ? ` You can also move it once to another date of the same session that's free for subscribers, as long as both dates are at least ${TRANSFER_CUTOFF_HOURS} hours away.`
@@ -70,10 +72,12 @@ function cancellationPolicyLine(
     : "";
   // Mixed group: paid places follow the normal line below, free subscriber
   // places can't be cancelled online and only move to free dates.
-  const giftNote = !free && giftCount > 0
-    ? ` Free subscriber places aren't refunded and can't be cancelled online: let us know through our <a href="${membersUrl(
+  // Mixed group: paid places follow the normal line below. Free places
+  // can't be cancelled online; free subscriber places only move to free dates.
+  const giftNote = !free && freeCount > 0
+    ? ` Free places aren't refunded and can't be cancelled online: let us know through our <a href="${membersUrl(
         "/contact"
-      )}" style="color:${EMAIL_BRAND.blue};text-decoration:none;">contact form</a>${canMove ? ", and they can only move to another date that's free for subscribers" : ""}.`
+      )}" style="color:${EMAIL_BRAND.blue};text-decoration:none;">contact form</a>.${canMove && giftCount > 0 ? " Free subscriber places can only move to another date that's free for subscribers." : ""}`
     : "";
 
   // A free place (subscriber gift, 100% code) has nothing to refund, and the
@@ -95,7 +99,7 @@ function cancellationPolicyLine(
 
   return `Need to cancel? You can cancel this booking yourself from <a href="${membersUrl(
     "/bookings"
-  )}" style="color:${EMAIL_BRAND.blue};text-decoration:none;">your bookings</a> up to <strong>${CANCELLATION_CUTOFF_HOURS} hours</strong> before the session, and we'll refund ${giftCount > 0 ? "what you paid" : "the full amount"} to your card. Inside ${CANCELLATION_CUTOFF_HOURS} hours we can't refund the space.${moveLine}${giftNote}`;
+  )}" style="color:${EMAIL_BRAND.blue};text-decoration:none;">your bookings</a> up to <strong>${CANCELLATION_CUTOFF_HOURS} hours</strong> before the session, and we'll refund ${freeCount > 0 ? "what you paid" : "the full amount to your card"}. Inside ${CANCELLATION_CUTOFF_HOURS} hours we can't refund the space.${moveLine}${giftNote}`;
 }
 
 function bookingGroup(group: BookingOrderEmailGroup, showHeading: boolean): string {
@@ -136,7 +140,7 @@ function bookingGroup(group: BookingOrderEmailGroup, showHeading: boolean): stri
 ${panel(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${summaryRows}</table>`)}
 ${kitBlock}
 ${ticketButtons}
-<p style="margin:16px 0;font-size:14px;line-height:1.6;color:${EMAIL_BRAND.mid};">${cancellationPolicyLine(group.refundPolicy, group.transferable, group.enrolmentScope, group.amountPaidPence === 0, group.subscriberGiftCount ?? 0)}</p>`;
+<p style="margin:16px 0;font-size:14px;line-height:1.6;color:${EMAIL_BRAND.mid};">${cancellationPolicyLine(group.refundPolicy, group.transferable, group.enrolmentScope, group.amountPaidPence === 0, group.subscriberGiftCount ?? 0, group.freePlaceCount ?? 0, group.tickets.length)}</p>`;
 }
 
 export function buildBookingConfirmationEmail(

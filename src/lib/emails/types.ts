@@ -62,6 +62,8 @@ export type BookingEmailSummary = {
   /** Free subscriber places in this group. They can't be cancelled online
    *  and only move to another free-for-subscribers date. */
   subscriberGiftCount?: number;
+  /** Places that cost nothing (gifts and 100% codes): the online cancel refuses them. */
+  freePlaceCount?: number;
 };
 
 /** A paid Checkout can now contain several distinct sessions. Each group
