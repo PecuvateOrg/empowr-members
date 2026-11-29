@@ -293,7 +293,7 @@ function OccurrenceRow({
             membership break days with only subscriber reservations or free bookings.
             It is blocked if any booking is paid by card or credit note, or has a payment pending.
             Subscribers receive no pro-rata credit with this option.
-            Unpaid holds are released.
+            For cancellation without compensation, all pending payment holds must be resolved first. For refund or credit, unpaid holds are released.
           </p>
           <div>
             <Label htmlFor={`sessions-${occurrence.id}`}>Sessions this month (subscriber credit)</Label>
