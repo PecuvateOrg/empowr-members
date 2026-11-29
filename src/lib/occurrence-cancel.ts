@@ -146,8 +146,8 @@ export async function cancelOccurrence(id: string, input: CancelOccurrenceInput,
       : closureRefusal(closureExposure(latest.data ?? []));
     if (refusal) {
       const restored = await service.from("mem_occurrences").update({ status: occurrence.status })
-        .eq("id", id).eq("status", "cancelled_by_empowr");
-      if (restored.error) {
+        .eq("id", id).eq("status", "cancelled_by_empowr").select("id").maybeSingle();
+      if (restored.error || !restored.data) {
         console.error("admin closure: could not restore date after safety refusal", id, restored.error);
         return NextResponse.json({ error: "Cancellation stopped without changing bookings. The date could not be reopened; please check its status." }, { status: 500 });
       }
@@ -197,7 +197,7 @@ export async function cancelOccurrence(id: string, input: CancelOccurrenceInput,
         });
         if (issued.error) throw issued.error;
         cardPence = subscriberCredit.amountPence;
-      } else if (outcome === "closure" || (amountPence === 0 && !booking.credit_applied_pence && !booking.stripe_payment_intent_id)) {
+      } else if (outcome === "closure" || amountPence === 0) {
         const cancelled = await service.from("mem_bookings").update({status:"cancelled",cancelled_at:new Date().toISOString()})
           .eq("id",booking.id).eq("status","confirmed");
         if (cancelled.error) throw cancelled.error;
