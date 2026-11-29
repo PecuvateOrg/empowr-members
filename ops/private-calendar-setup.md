@@ -35,7 +35,11 @@ generic title Unavailable because notes may contain personal details.
 3. Configure these server-only environment variables on the dedicated Lambda:
    `MEMBERS_GOOGLE_CALENDAR_SA_KEY_PROD` (JSON), `MEMBERS_GOOGLE_CALENDAR_ID`,
    `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and optionally
-   `NEXT_PUBLIC_SITE_URL`. Set `MEMBERS_GOOGLE_CALENDAR_ENABLED=1` only after setup.
+   `NEXT_PUBLIC_SITE_URL`, and `MEMBERS_GOOGLE_CALENDAR_SUBJECT=general@empowrcic.org`
+   (the sync acts as the calendar owner through domain-wide delegation: client ID
+   117682728524518798977, scopes `calendar.events` and `calendar.calendarlist.readonly`,
+   authorised in the empowrcic.org Admin console 2026-11-29; a service account counts
+   as an external user, so sharing the calendar with it is blocked). Set `MEMBERS_GOOGLE_CALENDAR_ENABLED=1` only after setup.
 4. Bundle with `node ops/scripts/build-jobs.mjs`. Deploy the artifact to a dedicated
    Node 22 Lambda, handler `index.handler`, reserved concurrency 1, timeout 240s.
    EventBridge Scheduler: `rate(5 minutes)`, flexible window off,
