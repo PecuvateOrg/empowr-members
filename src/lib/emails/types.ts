@@ -64,6 +64,8 @@ export type BookingEmailSummary = {
   subscriberGiftCount?: number;
   /** Places that cost nothing (gifts and 100% codes): the online cancel refuses them. */
   freePlaceCount?: number;
+  /** Paid places with no payment intent: the online cancel refuses them too. */
+  paidNoOnlineCancelCount?: number;
 };
 
 /** A paid Checkout can now contain several distinct sessions. Each group

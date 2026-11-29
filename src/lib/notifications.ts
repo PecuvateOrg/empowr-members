@@ -36,6 +36,7 @@ import type {
   StaffRefundAlertData,
 } from "@/lib/emails/types";
 import { links, membersUrl } from "@/lib/links";
+import { cannotCancelOnline } from "@/lib/cancellation";
 
 // The joined shape returned for a booking. Supabase types embeds as
 // arrays or objects depending on the relationship; we normalise below.
@@ -54,6 +55,8 @@ type BookingRow = {
   id: string;
   account_id: string;
   price_paid_pence: number | null;
+  credit_applied_pence: number | null;
+  stripe_payment_intent_id: string | null;
   subscriber_gift: boolean | null;
   source: "online" | "walk_in" | "member";
   participant: { name: string } | null;
@@ -74,7 +77,7 @@ type BookingRow = {
 };
 
 const BOOKING_EMAIL_SELECT = `
-  id, account_id, price_paid_pence, subscriber_gift, source,
+  id, account_id, price_paid_pence, credit_applied_pence, stripe_payment_intent_id, subscriber_gift, source,
   participant:mem_participants(name),
   occurrence:mem_occurrences(
     id, starts_at, ends_at,
@@ -165,6 +168,10 @@ function summariseRows(rows: BookingRow[]): BookingOrderEmailSummary | null {
       enrolmentScope: offering.enrolment_scope,
       subscriberGiftCount: groupRows.filter((row) => row.subscriber_gift).length,
       freePlaceCount: groupRows.filter((row) => (row.price_paid_pence ?? 0) === 0).length,
+      // Paid places the cancel route still refuses (no payment intent).
+      paidNoOnlineCancelCount: groupRows.filter(
+        (row) => (row.price_paid_pence ?? 0) > 0 && cannotCancelOnline(row)
+      ).length,
     });
   }
   if (groups.length === 0) return null;

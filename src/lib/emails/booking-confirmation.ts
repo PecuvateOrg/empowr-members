@@ -55,7 +55,8 @@ function cancellationPolicyLine(
   free = false,
   giftCount = 0,
   freeCount = 0,
-  places = 0
+  places = 0,
+  paidOfflineCount = 0
 ): string {
   if (refundPolicy === "non_refundable") {
     return `This session is <strong>non-refundable</strong> — it can't be cancelled or moved once booked, whatever notice is given.`;
@@ -85,6 +86,15 @@ function cancellationPolicyLine(
     "/bookings"
   )}" style="color:${EMAIL_BRAND.blue};text-decoration:none;">your bookings</a>`;
 
+  // Paid places the cancel route refuses (no payment intent): if none of the
+  // group can self-cancel, don't promise it; otherwise name the exception.
+  if (paidOfflineCount > 0 && paidOfflineCount + freeCount >= places) {
+    return `Need to cancel? This booking can't be cancelled online, so let us know through our ${contactLink} at least <strong>${CANCELLATION_CUTOFF_HOURS} hours</strong> before ${enrolmentScope === "per_run" ? "the course begins" : "the session"} and we'll sort out your refund.${moveLine}${giftMoveNote}`;
+  }
+  const offlineNote = paidOfflineCount > 0
+    ? ` Some paid places can't be cancelled online: for those, let us know through our ${contactLink}.`
+    : "";
+
   // Every place is free (subscriber gift, 100% code): nothing to refund.
   if (free) {
     return `Can't make it? Let us know through our ${contactLink} so someone else can have the place. Nothing was charged, so there's nothing to refund.${moveLine}${giftMoveNote}`;
@@ -94,10 +104,10 @@ function cancellationPolicyLine(
   // COURSE, not of a single class — and individual classes inside it can
   // never be moved or cancelled separately (Programme Policies v1.2 §5).
   if (enrolmentScope === "per_run") {
-    return `Need to cancel? You can cancel this course yourself from ${bookingsLink} up to <strong>${CANCELLATION_CUTOFF_HOURS} hours</strong> before the course begins, and ${refund}. Individual classes inside a course can't be moved or cancelled separately — it's sold as a block.${freeNote}`;
+    return `Need to cancel? You can cancel this course yourself from ${bookingsLink} up to <strong>${CANCELLATION_CUTOFF_HOURS} hours</strong> before the course begins, and ${refund}. Individual classes inside a course can't be moved or cancelled separately — it's sold as a block.${freeNote}${offlineNote}`;
   }
 
-  return `Need to cancel? You can cancel this booking yourself from ${bookingsLink} up to <strong>${CANCELLATION_CUTOFF_HOURS} hours</strong> before the session, and ${refund}. Inside ${CANCELLATION_CUTOFF_HOURS} hours we can't refund the space.${moveLine}${giftMoveNote}${freeNote}`;
+  return `Need to cancel? You can cancel this booking yourself from ${bookingsLink} up to <strong>${CANCELLATION_CUTOFF_HOURS} hours</strong> before the session, and ${refund}. Inside ${CANCELLATION_CUTOFF_HOURS} hours we can't refund the space.${moveLine}${giftMoveNote}${freeNote}${offlineNote}`;
 }
 
 function bookingGroup(group: BookingOrderEmailGroup, showHeading: boolean): string {
@@ -138,7 +148,7 @@ function bookingGroup(group: BookingOrderEmailGroup, showHeading: boolean): stri
 ${panel(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${summaryRows}</table>`)}
 ${kitBlock}
 ${ticketButtons}
-<p style="margin:16px 0;font-size:14px;line-height:1.6;color:${EMAIL_BRAND.mid};">${cancellationPolicyLine(group.refundPolicy, group.transferable, group.enrolmentScope, group.amountPaidPence === 0, group.subscriberGiftCount ?? 0, group.freePlaceCount ?? 0, group.tickets.length)}</p>`;
+<p style="margin:16px 0;font-size:14px;line-height:1.6;color:${EMAIL_BRAND.mid};">${cancellationPolicyLine(group.refundPolicy, group.transferable, group.enrolmentScope, group.amountPaidPence === 0, group.subscriberGiftCount ?? 0, group.freePlaceCount ?? 0, group.tickets.length, group.paidNoOnlineCancelCount ?? 0)}</p>`;
 }
 
 export function buildBookingConfirmationEmail(
