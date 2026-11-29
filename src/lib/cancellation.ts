@@ -19,6 +19,24 @@ export type CancellationPolicy =
   | { allowed: true; hoursUntilStart: number }
   | { allowed: false; reason: string; hoursUntilStart: number };
 
+/**
+ * Whether the online cancel route refuses a booking because there is nothing
+ * it can give back: a 0p booking, or card money with no Stripe payment intent
+ * to refund. A full-credit booking (no card part) stays cancellable. The
+ * database guards (mem_booking_not_refundable, mem_payment_missing) remain
+ * authoritative; this mirrors them so the route and the confirmation email
+ * tell members the same thing.
+ */
+export function cannotCancelOnline(booking: {
+  price_paid_pence: number | null;
+  credit_applied_pence?: number | null;
+  stripe_payment_intent_id?: string | null;
+}): boolean {
+  const pricePence = booking.price_paid_pence ?? 0;
+  const cardPence = pricePence - (booking.credit_applied_pence ?? 0);
+  return pricePence <= 0 || (cardPence > 0 && !booking.stripe_payment_intent_id);
+}
+
 export function evaluateCancellationPolicy(
   refundPolicy: "standard" | "non_refundable",
   startsAt: string | Date,

@@ -16,7 +16,7 @@ export default async function privateCalendar(): Promise<Response> {
   }
   try {
     const service = createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
-    const transport=googleTransport(calendarId,credentials);
+    const transport=googleTransport(calendarId,credentials,process.env.MEMBERS_GOOGLE_CALENDAR_SUBJECT);
     const results=await Promise.allSettled([syncPrivateCalendar(service,transport),syncSessionCalendar(service,transport)]);
     const result=results.reduce((total,r)=>({synced:total.synced+(r.status==="fulfilled"?r.value.synced:0),failed:total.failed+(r.status==="fulfilled"?r.value.failed:1)}),{synced:0,failed:0});
     console.log("private_calendar_sync",result);
