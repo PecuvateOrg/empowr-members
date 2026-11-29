@@ -259,3 +259,52 @@ test('a paid group with a 100% code place routes that place to the contact form'
   assert.ok(html.includes("Free places aren't refunded"))
   assert.ok(!html.includes('Free subscriber places'))
 })
+
+function renderPaid(paidNoOnlineCancelCount: number, freePlaceCount = 0, enrolmentScope: 'per_occurrence' | 'per_run' = 'per_occurrence'): string {
+  return buildBookingConfirmationEmail({
+    groups: [{
+      offeringTitle: 'Test Event', when: 'Mon 13 Jul, 4:00–5:00pm', venue: null, kitList: null,
+      participantNames: ['Alfie Barnes', 'Bea Barnes'],
+      tickets: [{ name: 'Alfie Barnes', url: 'https://example.test/ticket/1' }, { name: 'Bea Barnes', url: 'https://example.test/ticket/2' }],
+      amountPaidPence: 1600, refundPolicy: 'standard', transferable: true, enrolmentScope,
+      subscriberGiftCount: 0, freePlaceCount, paidNoOnlineCancelCount,
+    }],
+    amountPaidPence: 1600,
+  }).html
+}
+
+test('a paid group with no payment intent is sent to the contact form, not told to self-cancel', () => {
+  const html = renderPaid(2)
+  assert.ok(html.includes("can't be cancelled online"))
+  assert.ok(html.includes('/contact'))
+  assert.ok(!html.includes('cancel this booking yourself'))
+})
+
+test('a course with no payment intent is not told to self-cancel either', () => {
+  const html = renderPaid(2, 0, 'per_run')
+  assert.ok(!html.includes('cancel this course yourself'))
+  assert.ok(html.includes('the course begins'))
+})
+
+test('one paid place without a payment intent plus one free place: nothing self-cancels', () => {
+  const html = renderPaid(1, 1)
+  assert.ok(!html.includes('cancel this booking yourself'))
+})
+
+test('one of two paid places lacks a payment intent: self-cancel stays, with an exception note', () => {
+  const html = renderPaid(1)
+  assert.ok(html.includes('cancel this booking yourself'))
+  assert.ok(html.includes("Some paid places can't be cancelled online"))
+})
+
+test('an ordinary paid group gets no offline note', () => {
+  assert.ok(!renderPaid(0).includes("can't be cancelled online"))
+})
+
+test('cannotCancelOnline mirrors the cancel route', async () => {
+  const { cannotCancelOnline } = await import('@/lib/cancellation')
+  assert.equal(cannotCancelOnline({ price_paid_pence: 0 }), true)
+  assert.equal(cannotCancelOnline({ price_paid_pence: 800, credit_applied_pence: 0, stripe_payment_intent_id: null }), true)
+  assert.equal(cannotCancelOnline({ price_paid_pence: 800, credit_applied_pence: 800, stripe_payment_intent_id: null }), false)
+  assert.equal(cannotCancelOnline({ price_paid_pence: 800, credit_applied_pence: 0, stripe_payment_intent_id: 'pi_x' }), false)
+})

@@ -33,7 +33,7 @@ import { NextResponse } from "next/server";
 import { getAuthedAccount } from "@/lib/auth";
 import { createServiceClient } from "@/lib/supabase/service";
 import { refundBooking } from "@/lib/credits";
-import { evaluateCancellationPolicy } from "@/lib/cancellation";
+import { cannotCancelOnline, evaluateCancellationPolicy } from "@/lib/cancellation";
 import { formatOccurrence, courseRunWhen } from "@/lib/format";
 import { sendBookingCancellationEmail, sendStaffRefundAlert } from "@/lib/notifications";
 
@@ -180,7 +180,7 @@ export async function POST(_request: Request, { params }: Params) {
   const pricePence = booking.price_paid_pence ?? 0;
   const creditPence = booking.credit_applied_pence ?? 0;
   const cardPence = pricePence - creditPence;
-  if (pricePence <= 0 || (cardPence > 0 && !booking.stripe_payment_intent_id)) {
+  if (cannotCancelOnline(booking)) {
     console.warn("cancel: nothing refundable on booking", id, {
       pricePence,
       creditPence,
