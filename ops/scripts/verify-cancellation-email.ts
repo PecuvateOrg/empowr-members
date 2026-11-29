@@ -43,3 +43,11 @@ test("a closure notice confirms no refund or credit and includes its reason", ()
   assert.match(html, /No refund or credit note will be issued/);
   assert.doesNotMatch(html, /£0|you've been refunded|you've been credited/);
 });
+
+test("a free gift closure does not promise a refund or credit", () => {
+  const { html } = buildOccurrenceCancelledEmail({
+    ...base, freePlaces: true, outcome: { kind: "closure" },
+  });
+  assert.match(html, /No refund or credit note will be issued/);
+  assert.doesNotMatch(html, /£0|you've been refunded|you've been credited/);
+});

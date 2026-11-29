@@ -210,7 +210,7 @@ export function BasketClient({
                   Edit
                 </Link>
                 <p className="font-black text-black sm:mt-1">
-                  {formatPrice(item.unitPricePence * item.participant_ids.length)}
+                  {formatPrice(item.unitPricePence * item.participant_ids.filter(id => !item.subscriber_gift_ids?.includes(id)).length)}
                 </p>
               </div>
             </div>

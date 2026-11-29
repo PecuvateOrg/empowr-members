@@ -125,3 +125,20 @@ test("the read-only screen preview is admin-only, uncached and reports tender at
   const body = await response.json(); assert.equal(body.protected_bookings, 1); assert.equal(body.protected_value_pence, 1500);
   assert.deepEqual(events, []);
 });
+
+test("gift and fully discounted tickets never become monthly subscription credit", async () => {
+  for (const flags of [{ subscriber_gift: true }, { discount_code_id: "discount" }]) {
+    reset(); rows = [{ ...subscriber, ...flags }];
+    assert.equal((await cancel("credit")).status, 200);
+    assert.equal(creditCalls + refundCalls + coverCalls, 0);
+    assert.equal(notices[0].freePlaces, true);
+  }
+});
+
+test("a closure of a free gift keeps the closure outcome without credit", async () => {
+  reset(); rows = [{ ...subscriber, subscriber_gift: true }];
+  assert.equal((await cancel()).status, 200);
+  assert.equal(notices[0].freePlaces, true);
+  assert.deepEqual(notices[0].outcome, { kind: "closure" });
+  assert.equal(creditCalls + refundCalls + coverCalls, 0);
+});

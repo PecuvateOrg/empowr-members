@@ -9,6 +9,10 @@ const bookingOne = "00000000-0000-4000-8000-000000000004";
 const bookingTwo = "00000000-0000-4000-8000-000000000005";
 const account = "00000000-0000-4000-8000-000000000006";
 
+let giftMode = false;
+let giftChanged = false;
+let lastHeld: Record<string, unknown>[] = [];
+let giftConfirmations = 0;
 let rpcError: { message: string } | null = null;
 let rpcCall: { name: string; args: Record<string, unknown> } | null = null;
 let checkoutInput: Record<string, unknown> | null = null;
@@ -38,13 +42,14 @@ const service = {
         const id = filters.id as string;
         return {
           data: {
+            free_for_subscribers: giftMode,
             starts: "2030-09-01T10:00:00Z",
             ends: "2030-09-01T11:00:00Z",
             offering: {
               id,
               title: "Skate Jam",
               slug: "skate-jam",
-              type: "lesson",
+              type: giftMode ? "event" : "lesson",
               age_min: 5,
               age_max: 17,
             },
@@ -77,8 +82,13 @@ const service = {
     return chain;
   },
   async rpc(name: string, args: Record<string, unknown>) {
+    if (name === "mem_apply_subscriber_gifts") {
+      return giftChanged ? { data: null, error: { message: "mem_gift_changed" } }
+        : { data: lastHeld.map(b => b.id === bookingOne ? { ...b, price_paid_pence: 0, subscriber_gift: true } : b), error: null };
+    }
+    if (name === "mem_confirm_subscriber_gifts") { giftConfirmations++; return { data: null, error: null }; }
     rpcCall = { name, args };
-    return {
+    const result = {
       data: rpcError
         ? null
         : name === "mem_hold_bookings"
@@ -91,6 +101,8 @@ const service = {
           ],
       error: rpcError,
     };
+    lastHeld = result.data ?? [];
+    return result;
   },
 };
 
@@ -100,6 +112,8 @@ mock.module("next/server", {
   },
 });
 mock.module("server-only", { namedExports: {} });
+mock.module("@/lib/notifications", { namedExports: { sendBookingConfirmationForSession: async () => {} } });
+mock.module("@/lib/reconcile-brevo", { namedExports: { reconcileBrevo: async () => {} } });
 mock.module("@/lib/auth", {
   namedExports: {
     getAuthedAccount: async () => ({
@@ -326,4 +340,44 @@ test("a pay-now confirmation with no basket marker leaves the basket alone", () 
   const before = basketStorage.readBasket(account);
   basketStorage.completeBasketCheckout(account, "pay-now-checkout");
   assert.deepEqual(basketStorage.readBasket(account), before);
+});
+
+
+test("a subscriber gift confirms without Stripe and a mixed basket charges only paid places", async () => {
+  giftMode = true; giftChanged = false; rpcError = null; checkoutInput = null; giftConfirmations = 0;
+  try {
+    const response = await POST(new Request("https://example.test/api/bookings", {
+      method: "POST", body: JSON.stringify({ items: [{ occurrence_id: occurrenceOne, participant_ids: [participant], subscriber_gift_ids: [participant] }] }),
+    }));
+    assert.equal(response.status, 201);
+    const body = await response.json();
+    assert.equal(body.card_pence, 0);
+    assert.match(body.checkout_session_id, /^memgift_/);
+    assert.equal(giftConfirmations, 1);
+    assert.equal(checkoutInput, null);
+    const mixed = await POST(basketRequest());
+    assert.equal(mixed.status, 201);
+    const lines = checkoutInput?.line_items as { price_data: { unit_amount: number } }[];
+    assert.equal(lines.length, 1);
+    assert.equal(lines[0].price_data.unit_amount, 5500);
+  } finally { giftMode = false; }
+});
+
+test("changed subscription eligibility never creates a paid checkout", async () => {
+  giftMode = true; giftChanged = true; rpcError = null; checkoutInput = null;
+  try {
+    const response = await POST(basketRequest());
+    assert.equal(response.status, 409);
+    assert.equal(checkoutInput, null);
+  } finally { giftMode = false; giftChanged = false; }
+});
+
+test("basket totals include only paid skaters while capacity counts everyone", () => {
+  const item = { key: "gift", occurrence_id: occurrenceOne, participant_ids: [participant, account],
+    subscriber_gift_ids: [participant], participantNames: ["Subscriber", "Guest"], offeringTitle: "Event",
+    when: "Tomorrow", venue: null, unitPricePence: 1500, bookingPath: "/book/example",
+    departure_consents: [], roller_equipment: [], early_bird: false };
+  assert.equal(basketStorage.basketTotal([item]),1500);
+  assert.equal(basketStorage.basketPlaces([item]),2);
+  assert.deepEqual(basketStorage.toCheckoutItem(item).subscriber_gift_ids,[participant]);
 });

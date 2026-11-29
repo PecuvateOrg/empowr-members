@@ -77,3 +77,10 @@ test('cancellation requires the previewed count and refuses a changed booking co
   await assert.rejects(run('cancel_session', { preview_id: previewId, expected_bookings: 1 }), /Bookings changed/);
   assert.equal(executions.length, 0);
 });
+
+test('gift and code tickets remain free places rather than subscription reservations', async () => {
+  reset(); bookings = [{ ...subscriber, subscriber_gift: true }, { ...subscriber, discount_code_id: 'discount' }];
+  const result = await run('preview_cancel_session', { session_id: session, outcome: 'credit' });
+  assert.equal(result.subscriber_bookings, 0); assert.equal(result.free_bookings, 2);
+  assert.equal(result.sessions_in_month, null); assert.equal(result.credit_for_paid_pence, 0);
+});

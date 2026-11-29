@@ -21,6 +21,9 @@ export type OccurrenceCancelledEmailData = Pick<
   /** Optional line from the admin, e.g. "due to the venue closure". */
   reason?: string;
   creditExplanations?: string[];
+  /** Every place was free (subscriber gift or 100% code): no refund, no credit.
+   *  Not inferred from a £0 total, which a subscription session also has. */
+  freePlaces?: boolean;
 };
 
 export function buildOccurrenceCancelledEmail(
@@ -29,9 +32,13 @@ export function buildOccurrenceCancelledEmail(
   const names = data.participantNames.map(esc).join(", ");
   const { outcome } = data;
 
-  const outcomeLine =
-    outcome.kind === "closure"
-      ? "No refund or credit note will be issued for this session."
+  // A free gift/code place gets no money back. Closure notices also apply
+  // to monthly subscriber reservations, so keep their wording explicit.
+  const free = data.freePlaces === true;
+  const outcomeLine = outcome.kind === "closure"
+    ? "No refund or credit note will be issued for this session."
+    : free
+      ? `Nothing was charged for ${data.participantNames.length > 1 ? "these places" : "this place"}, so there's nothing to refund.`
       : outcome.kind === "refund"
       ? `We've submitted a card refund of <strong>${esc(
           formatPrice(outcome.amountPence)
@@ -48,7 +55,7 @@ export function buildOccurrenceCancelledEmail(
     detailRow("Session", esc(data.offeringTitle)),
     detailRow("Was booked", esc(data.when)),
     detailRow("Who", names),
-    outcome.kind === "closure" ? "" : detailRow(
+    free || outcome.kind === "closure" ? "" : detailRow(
       outcome.kind === "refund" ? "Refunded" : "Credited",
       esc(formatPrice(outcome.amountPence))
     ),
@@ -69,11 +76,9 @@ ${ctaButton("Book another session", membersUrl("/sessions"))}
   return {
     subject: `Session cancelled — ${data.offeringTitle}`,
     html: emailLayout(body, {
-      preheader: outcome.kind === "closure"
-        ? `${data.offeringTitle} on ${data.when} has been cancelled.`
-        : `We've had to cancel ${data.offeringTitle} on ${data.when} — you've been ${
-        outcome.kind === "refund" ? "refunded" : "credited"
-      }.`,
+      preheader: `We've had to cancel ${data.offeringTitle} on ${data.when}${
+        free || outcome.kind === "closure" ? "." : ` — you've been ${outcome.kind === "refund" ? "refunded" : "credited"}.`
+      }`,
       heading: "We've had to cancel a session",
     }),
   };

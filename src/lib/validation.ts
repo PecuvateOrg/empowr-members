@@ -211,6 +211,7 @@ export const bookingSchema = z
     // early bird is offered at all are decided by mem_hold_bookings() under
     // its row lock, never here. This flag only carries the member's choice.
     early_bird: z.boolean().default(false),
+    subscriber_gift_ids: z.array(z.string().uuid()).max(10).optional(),
   })
   .refine(
     (d) => (d.occurrence_id === undefined) !== (d.course_run_id === undefined),
@@ -345,6 +346,7 @@ export const occurrenceSchema = z.object({
   // collapses both to "no offer", so the difference is for the admin, not
   // the public page.
   early_bird_capacity: nullableInt(0),
+  free_for_subscribers: z.boolean().optional(),
 })
   .refine(
     (d) =>

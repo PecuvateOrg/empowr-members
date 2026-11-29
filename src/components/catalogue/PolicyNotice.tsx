@@ -19,6 +19,7 @@ export function PolicyNotice({
   refundPolicy,
   transferable,
   enrolmentScope,
+  freeForSubscribers = false,
 }: {
   refundPolicy: "standard" | "non_refundable";
   /** mem_offerings.transferable. Only a true value produces the move line. */
@@ -27,6 +28,8 @@ export function PolicyNotice({
    *  so they never get the move line even if the flag is on. This mirrors
    *  evaluateTransferPolicy's first two checks, in the same order. */
   enrolmentScope: "per_occurrence" | "per_run";
+  /** The date gives subscribers a free place: say how free places differ. */
+  freeForSubscribers?: boolean;
 }) {
   const moveLine =
     transferable &&
@@ -35,12 +38,18 @@ export function PolicyNotice({
       ? ` You can also move this booking once to another date of the same session, as long as both dates are at least ${TRANSFER_CUTOFF_HOURS} hours away.`
       : "";
 
+  // Mirrors the confirmation email: free places can't be cancelled online
+  // (0p) and a free subscriber place only moves to another free date.
+  const freeLine = freeForSubscribers
+    ? ` Free subscriber places aren't refunded: to give one up, use the contact form.${moveLine ? " They can only move to another date that's free for subscribers." : ""}`
+    : "";
+
   return (
     <p className="flex items-start gap-2 rounded-xl bg-blue-pale px-4 py-3 text-sm font-semibold text-blue-dark">
       <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
       {refundPolicy === "non_refundable"
         ? "This booking is non-refundable and cannot be cancelled or moved, whatever notice is given."
-        : `Cancel from your account at least ${CANCELLATION_CUTOFF_HOURS} hours before the session and we'll refund the full amount to your card. Inside ${CANCELLATION_CUTOFF_HOURS} hours, bookings can't be cancelled and no refund is due.${moveLine}`}
+        : `Cancel from your account at least ${CANCELLATION_CUTOFF_HOURS} hours before the session and we'll refund what you paid: card payments go back to your card and credit back to your account. Inside ${CANCELLATION_CUTOFF_HOURS} hours, bookings can't be cancelled and no refund is due.${moveLine}${freeLine}`}
     </p>
   );
 }

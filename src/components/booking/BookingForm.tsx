@@ -52,6 +52,7 @@ export type BookingFormParticipant = {
    *  already held and paying again would be a straight double charge. The
    *  API enforces the same rule; this only stops it being offered. */
   coveredByPlan: string | null;
+  subscriberGift?: boolean;
   /** Pre-fills the inline waiver. */
   emergency_contact_name: string | null;
   emergency_contact_phone: string | null;
@@ -170,7 +171,8 @@ export function BookingForm({
     earlyBird != null &&
     selected.size > 0 &&
     selected.size <= earlyBird.remaining;
-  const usingEarlyBird = tier === "early_bird" && earlyBirdUsable;
+  const hasSelectedGift = [...selected].some(id => participants.find(p => p.id === id)?.subscriberGift);
+  const usingEarlyBird = tier === "early_bird" && earlyBirdUsable && !hasSelectedGift;
   const unitPence =
     usingEarlyBird && earlyBird ? earlyBird.pricePence : pricePence;
 
@@ -194,6 +196,7 @@ export function BookingForm({
           }))
         : [],
       early_bird: usingEarlyBird,
+      subscriber_gift_ids: [...selected].filter(id => participants.find(p => p.id === id)?.subscriberGift),
     };
   }
 
@@ -316,7 +319,7 @@ export function BookingForm({
     );
   }
 
-  const total = unitPence * selected.size;
+  const total = unitPence * [...selected].filter(id => !participants.find(p => p.id === id)?.subscriberGift).length;
 
   // Named up front, before anyone fills the form in. Until 2026-10-04 the
   // only pre-submit hint was grey text after a name, and the real message
@@ -398,6 +401,7 @@ export function BookingForm({
                   </span>
                   <span className="block text-sm font-semibold text-muted">
                     Age {participant.age}
+                    {participant.subscriberGift && " — Free entry: subscriber gift"}
                     {!participant.eligible && ` — this session is ${ageLabel}`}
                     {participant.eligible &&
                       participant.coveredByPlan &&
@@ -491,7 +495,8 @@ export function BookingForm({
       {/* The ticket choice. Rendered only when this date actually has an
           unsold early bird allocation — every other session has one price
           and a radio group with a single option would be noise. */}
-      {earlyBird && (
+      {earlyBird && hasSelectedGift && <p className="text-sm font-semibold text-muted">Subscriber places are free. Other selected skaters pay the standard price. To buy early-bird tickets, add paid skaters separately.</p>}
+      {earlyBird && !hasSelectedGift && (
         <fieldset className="rounded-2xl border border-line p-4">
           <legend className="px-1 text-sm font-bold uppercase tracking-wide text-muted">
             Choose your ticket

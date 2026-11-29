@@ -32,6 +32,7 @@ type TargetRow = {
   starts_at_local?: string | null;
   ends_at_local?: string | null;
   free_skate_hire?: boolean;
+  free_for_subscribers?: boolean;
   offering: {
     id: string;
     title: string;
@@ -240,7 +241,7 @@ export async function createBookingCheckout(
       if (item.occurrence_id) {
         const { data, error } = await service
           .from("mem_occurrences")
-          .select("starts:starts_at, ends:ends_at, offering:mem_offerings(id, title, slug, type, age_min, age_max)")
+          .select("starts:starts_at, ends:ends_at, free_for_subscribers, offering:mem_offerings(id, title, slug, type, age_min, age_max)")
           .eq("id", item.occurrence_id)
           .maybeSingle();
         if (error)
@@ -386,6 +387,29 @@ export async function createBookingCheckout(
       : items.find((candidate) => itemKey(candidate) === heldKey(booking));
 
   try {
+    if (items.some(item => targets.get(itemKey(item))?.free_for_subscribers || (item.subscriber_gift_ids?.length ?? 0) > 0)) {
+      const gifts = await service.rpc("mem_apply_subscriber_gifts", {
+        p_account_id: authed.account.id,
+        p_booking_ids: heldIds,
+        p_expected_gift_ids: held.filter(b => {
+          const item = itemForBooking(b);
+          return item?.subscriber_gift_ids?.includes(b.participant_id);
+        }).map(b => b.id),
+      });
+      if (gifts.error) {
+        const release = await service.from("mem_bookings")
+          .update({ status: "cancelled", cancelled_at: new Date().toISOString() })
+          .in("id", heldIds).eq("status", "pending_payment");
+        if (release.error) console.error("gift refusal hold release failed", release.error);
+        if (gifts.error.message.includes("mem_gift_early_bird")) {
+          return NextResponse.json({ error: "Subscriber places are free, so they can't use an early-bird ticket. Choose a standard ticket for them." }, { status: 409 });
+        }
+        if (!gifts.error.message.includes("mem_gift_changed")) throw gifts.error;
+        return NextResponse.json({ error: "Subscriber eligibility has changed. Edit the session in your basket to refresh free and paid tickets." }, { status: 409 });
+      }
+      held = (gifts.data ?? []) as Booking[];
+      if (held.length !== heldIds.length) throw new Error("Gift pricing returned incomplete holds");
+    }
     if (options.discount) {
       const applied = await service.rpc("mem_apply_booking_discount", {
         p_account_id: authed.account.id,
@@ -484,9 +508,10 @@ export async function createBookingCheckout(
     // No cleanup is needed if anything below throws: the catch cancels the
     // holds, and the mem_credit_booking_transition trigger releases every
     // reserved allocation in the same transaction as that status change.
-    if (options.discount && held.every((booking) => booking.price_paid_pence === 0)) {
-      const token = `memdiscount_${randomUUID()}`;
-      const confirmed = await service.rpc("mem_confirm_discount_booking", {
+    const hasGifts = held.some(booking => booking.subscriber_gift);
+    if ((options.discount || hasGifts) && held.every((booking) => booking.price_paid_pence === 0)) {
+      const token = `${hasGifts ? "memgift" : "memdiscount"}_${randomUUID()}`;
+      const confirmed = await service.rpc(hasGifts ? "mem_confirm_subscriber_gifts" : "mem_confirm_discount_booking", {
         p_account_id: authed.account.id, p_booking_ids: heldIds, p_token: token,
       });
       if (confirmed.error) throw confirmed.error;

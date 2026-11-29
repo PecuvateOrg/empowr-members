@@ -49,6 +49,7 @@ export function OccurrenceForm({
           venue_id: initial.venue_id,
           capacity: initial.capacity,
           early_bird_capacity: initial.early_bird_capacity,
+          free_for_subscribers: initial.free_for_subscribers ?? false,
         }
       : {
           offering_id: offeringId,
@@ -57,6 +58,7 @@ export function OccurrenceForm({
           venue_id: null,
           capacity: null,
           early_bird_capacity: null,
+          free_for_subscribers: false,
         },
   });
 
@@ -151,6 +153,12 @@ export function OccurrenceForm({
           <FieldError message={errors.early_bird_capacity?.message} />
         </div>
       </div>
+      <label className="flex items-start gap-3 text-sm font-semibold">
+        <input type="checkbox" className="mt-1 h-5 w-5" {...register("free_for_subscribers")} />
+        <span>Free entry for active subscribed skaters
+          <span className="block text-muted">Each subscribed skater can book one free place on this date. Other guests pay the usual price. Booking is still required.</span>
+        </span>
+      </label>
       <div className="flex gap-3">
         <Button type="submit" disabled={isSubmitting}>
           {isSubmitting ? "Saving…" : submitLabel}

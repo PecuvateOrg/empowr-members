@@ -641,7 +641,7 @@ export const TOOLS: Record<string, Tool> = {
       if (o.status === "cancelled_by_empowr") throw new ToolRefusal("This session is already cancelled.");
       const { data: rows, error: be } = await db
         .from("mem_bookings")
-        .select("account_id, status, source, price_paid_pence, credit_applied_pence, stripe_payment_intent_id")
+        .select("account_id, status, source, price_paid_pence, credit_applied_pence, stripe_payment_intent_id, subscriber_gift, discount_code_id")
         .eq("occurrence_id", args.session_id)
         .in("status", ["confirmed", "pending_payment"]);
       if (be) throw new Error(`bookings read failed: ${be.message}`);
@@ -662,8 +662,8 @@ export const TOOLS: Record<string, Tool> = {
         protected_value_pence: exposure.protected_value_pence,
         pending_payments: exposure.pending_payments,
         credit_for_paid_pence: args.outcome === "closure" ? 0 : paid.reduce((t, b) => t + (b.price_paid_pence ?? 0), 0),
-        subscriber_bookings: confirmed.filter((b) => b.source === "member" && !b.price_paid_pence).length,
-        free_bookings: confirmed.filter((b) => !(b.source === "member") && !b.price_paid_pence).length,
+        subscriber_bookings: confirmed.filter((b) => b.source === "member" && !b.price_paid_pence && !b.subscriber_gift && !b.discount_code_id).length,
+        free_bookings: confirmed.filter((b) => (!(b.source === "member") || b.subscriber_gift || b.discount_code_id) && !b.price_paid_pence).length,
         unpaid_holds_released: bookings.length - confirmed.length,
         outcome: args.outcome,
         sessions_in_month: null as number | null,
