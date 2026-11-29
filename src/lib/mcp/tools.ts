@@ -625,7 +625,7 @@ export const TOOLS: Record<string, Tool> = {
     title: "Preview cancelling a session",
     kind: "read",
     description:
-      `Step 1 of 2 to cancel a session (Empowr cancelling). Changes nothing. What cancelling does: with outcome 'credit' paid bookings get account credit and subscribers pro-rata credit; with 'refund' paid bookings get their money back to the card (at most ${pounds(MAX_REFUND_PENCE)} per session) and subscribers get nothing; with 'closure' only subscriber reservations and free bookings may be cancelled, with no compensation; paid or payment-pending bookings block it; free bookings and unpaid holds are released; every family is emailed. Show the person the preview.`,
+      `Step 1 of 2 to cancel a session (Empowr cancelling). Changes nothing. What cancelling does: with outcome 'credit' paid bookings get account credit and subscribers pro-rata credit; with 'refund' paid bookings get their money back to the card (at most ${pounds(MAX_REFUND_PENCE)} per session) and subscribers get nothing; with 'closure' only subscriber reservations and free bookings may be cancelled, with no compensation; paid or payment-pending bookings block it; free bookings are cancelled; all pending payment holds block closure. For refund or credit, unpaid holds are released; every family with a confirmed booking is emailed. Show the person the preview.`,
     roles: ["admin"],
     input: previewCancelInput,
     run: async (args: z.infer<typeof previewCancelInput>, caller) => {
@@ -662,8 +662,8 @@ export const TOOLS: Record<string, Tool> = {
         protected_value_pence: exposure.protected_value_pence,
         pending_payments: exposure.pending_payments,
         credit_for_paid_pence: args.outcome === "closure" ? 0 : paid.reduce((t, b) => t + (b.price_paid_pence ?? 0), 0),
-        subscriber_bookings: confirmed.filter((b) => b.source === "member" && !b.price_paid_pence && !b.subscriber_gift && !b.discount_code_id).length,
-        free_bookings: confirmed.filter((b) => (!(b.source === "member") || b.subscriber_gift || b.discount_code_id) && !b.price_paid_pence).length,
+        subscriber_bookings: confirmed.filter((b) => b.source === "member" && !b.price_paid_pence && !b.credit_applied_pence && !b.subscriber_gift && !b.discount_code_id).length,
+        free_bookings: confirmed.filter((b) => (!(b.source === "member") || b.subscriber_gift || b.discount_code_id) && !b.price_paid_pence && !b.credit_applied_pence).length,
         unpaid_holds_released: bookings.length - confirmed.length,
         outcome: args.outcome,
         sessions_in_month: null as number | null,
