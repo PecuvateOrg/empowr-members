@@ -43,10 +43,13 @@ export type RemoteEvent = Partial<CalendarEvent> & { etag?: string; items?: Remo
 export interface CalendarTransport {
   request(method: string, path: string, body?: unknown, etag?: string): Promise<{ status: number; body: RemoteEvent }>;
 }
-export function googleTransport(calendarId: string, keyJson: string): CalendarTransport {
+// subject: the Workspace user to act as (domain-wide delegation, scope calendar.events).
+// A service account is always an external user, so it cannot be shared edit access
+// on a calendar unless the org allows outside editors; acting as the owner avoids that.
+export function googleTransport(calendarId: string, keyJson: string, subject?: string): CalendarTransport {
   const key = JSON.parse(keyJson) as { client_email?: string; private_key?: string };
   if (!key.client_email || !key.private_key) throw new Error("calendar_credentials_missing");
-  const auth = new JWT({ email: key.client_email, key: key.private_key, scopes: ["https://www.googleapis.com/auth/calendar.events"] });
+  const auth = new JWT({ email: key.client_email, key: key.private_key, subject: subject || undefined, scopes: ["https://www.googleapis.com/auth/calendar.events"] });
   const base = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`;
   return { async request(method,path,body,etag) {
     const token = await auth.getAccessToken();
