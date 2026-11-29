@@ -89,6 +89,6 @@ API contracts: [service account auth](https://developers.google.com/identity/pro
   Code is updated by `.github/workflows/deploy-jobs.yml` together with `empowr-members-jobs`.
 - Schedule `empowr-members-calendar-sync` (role `empowr-members-calendar-scheduler`, DLQ `empowr-members-calendar-dlq`).
 - Alarms `empowr-members-calendar-errors`, `-no-runs`, `-dlq` → SNS `empowr-members-alerts`.
-- Google service account `empowr-members-calendar@pecuvate-workspace-admin.iam.gserviceaccount.com`;
+- Dedicated Google service account (address in the private hub notes);
   the target calendar must be shared with it as **Make changes to events** (free/busy or read-only
   sharing makes every write fail with 403).
