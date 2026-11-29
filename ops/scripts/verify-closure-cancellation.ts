@@ -64,6 +64,7 @@ for (const [label, values] of [
   ["credit-note payment", { price_paid_pence: 1500, credit_applied_pence: 1500 }],
   ["credit-only tender even with a zero price", { credit_applied_pence: 1500 }],
   ["payment pending", { price_paid_pence: 1500, status: "pending_payment" }],
+  ["payment pending without tender metadata", { status: "pending_payment" }],
   ["payment intent even with a zero price", { stripe_payment_intent_id: "pi_fixture" }],
 ] as const) {
   test(`closure refuses ${label} before changing the date or bookings`, async () => {
@@ -142,3 +143,16 @@ test("a closure of a free gift keeps the closure outcome without credit", async 
   assert.deepEqual(notices[0].outcome, { kind: "closure" });
   assert.equal(creditCalls + refundCalls + coverCalls, 0);
 });
+
+ test("closure processes free bookings confirmed during the claim", async () => {
+  reset(); rows = [subscriber]; racedRows = [subscriber, { ...subscriber, id: "raced-free", source: "online" }];
+  const response = await cancel(); assert.equal(response.status, 200);
+  assert.equal((await response.json()).processed, 2);
+  assert.equal(events.filter(e => e === "booking:cancelled").length, 2);
+ });
+ test("credit-only tender uses compensation rather than free cancellation", async () => {
+  reset(); rows = [{ ...subscriber, credit_applied_pence: 1500 }];
+  assert.equal((await cancel("refund")).status, 200); assert.equal(refundCalls, 1);
+  reset(); rows = [{ ...subscriber, credit_applied_pence: 1500 }];
+  assert.equal((await cancel("credit")).status, 200); assert.equal(creditCalls, 1); assert.equal(coverCalls, 0);
+ });
