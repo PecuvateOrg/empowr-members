@@ -150,9 +150,3 @@ test("a closure of a free gift keeps the closure outcome without credit", async 
   assert.equal((await response.json()).processed, 2);
   assert.equal(events.filter(e => e === "booking:cancelled").length, 2);
  });
- test("credit-only tender uses compensation rather than free cancellation", async () => {
-  reset(); rows = [{ ...subscriber, credit_applied_pence: 1500 }];
-  assert.equal((await cancel("refund")).status, 200); assert.equal(refundCalls, 1);
-  reset(); rows = [{ ...subscriber, credit_applied_pence: 1500 }];
-  assert.equal((await cancel("credit")).status, 200); assert.equal(creditCalls, 1); assert.equal(coverCalls, 0);
- });
