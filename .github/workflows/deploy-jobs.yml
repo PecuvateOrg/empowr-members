@@ -5,7 +5,7 @@
 # the jobs keep running the old version.
 #
 # No stored AWS key: GitHub OIDC assumes empowr-members-jobs-deploy, which
-# only main of this repo can assume and which can only update this function.
+# only main of this repo can assume and which can only update these two functions.
 name: Deploy jobs Lambda
 on:
   push:
@@ -36,3 +36,7 @@ jobs:
           aws lambda update-function-code --function-name empowr-members-jobs \
             --zip-file fileb://ops/dist/jobs.zip --query CodeSha256 --output text
           aws lambda wait function-updated-v2 --function-name empowr-members-jobs
+          # Calendar sync runs the same bundle on its own Lambda (ops/private-calendar-setup.md).
+          aws lambda update-function-code --function-name empowr-members-calendar \
+            --zip-file fileb://ops/dist/jobs.zip --query CodeSha256 --output text
+          aws lambda wait function-updated-v2 --function-name empowr-members-calendar
