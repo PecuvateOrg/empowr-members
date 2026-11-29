@@ -11,8 +11,8 @@ export type ClosureBooking = {
  * administrator is cancelling. A £0 subscriber reservation carries no tender. */
 export function closureExposure(bookings: ClosureBooking[]) {
   const exposed = bookings.filter(b =>
-    (b.status === "confirmed" || b.status === "pending_payment") &&
-    ((b.price_paid_pence ?? 0) > 0 || (b.credit_applied_pence ?? 0) > 0 || !!b.stripe_payment_intent_id)
+    b.status === "pending_payment" || (b.status === "confirmed" &&
+    ((b.price_paid_pence ?? 0) > 0 || (b.credit_applied_pence ?? 0) > 0 || !!b.stripe_payment_intent_id))
   );
   return {
     protected_bookings: exposed.length,
