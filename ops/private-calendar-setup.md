@@ -97,12 +97,13 @@ API contracts: [service account auth](https://developers.google.com/identity/pro
   the target calendar must be shared with it as **Make changes to events** (free/busy or read-only
   sharing makes every write fail with 403).
 
-## Proposed EFN feed for manual staffing sessions
+## EFN feed for manual staffing sessions
 
-The Lambda can mirror school term occurrences and one-off sessions entered in
-ECCP once EFN implements this contract. Configure the dedicated HTTPS endpoint
-in `MEMBERS_EFN_MANUAL_CALENDAR_URL` and its read-only bearer credential in
-`MEMBERS_EFN_MANUAL_CALENDAR_TOKEN`. Leave
+The Lambda mirrors school term occurrences and one-off sessions entered in
+ECCP. EFN serves this contract at `/api/calendar/v1/manual-sessions` on the EFN
+dashboard (live 2026-11-30). Configure that HTTPS endpoint in
+`MEMBERS_EFN_MANUAL_CALENDAR_URL` and its read-only bearer credential in
+`MEMBERS_EFN_MANUAL_CALENDAR_TOKEN` (the same value as EFN's `EFN_CALENDAR_FEED_KEY`). Leave
 `MEMBERS_EFN_MANUAL_CALENDAR_ENABLED` unset until the EFN endpoint and a test
 calendar have been verified. Set it to `1` to enable the additional sync.
 
