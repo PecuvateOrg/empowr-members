@@ -40,3 +40,27 @@ For Empowr CIC's identity, mission, programmes, and session details — read the
 - Transfer (moving a booking to another date) is **BUILT as of 2026-09-17** — `mem_transfer_booking()` plus `POST /api/bookings/[id]/transfer`, gated on `mem_offerings.transferable`. Same offering, different date, **once per booking**, outside the same 48h window as cancellation; `per_run` courses are excluded. ⚠️ The flag is per-offering and member-facing copy is gated on it (`PolicyNotice` takes it as a prop), so a session only advertises a move when it actually allows one — re-read the flags before trusting any statement about which do. ⚠️ **Departure consent does NOT move with the booking**: those rows are keyed on `session_date` and the register reads them narrowed to the date, so the old consent is inert on the new date and the door correctly falls back to "collected in person". The member is told to give it again. Do not "fix" this by copying the consent across
 - HAF-funded camp places stay external (app.holidayactivities.com) — link out, never book natively
 - Child participant data (DOB, medical notes) is sensitive — privacy policy update via LegalHub is a launch gate
+
+## Cross-Workspace Flows
+
+- **Schedule → staffing pipeline (one pipeline, three repos):** Members `/api/integrations/eccp/schedule` (the feed) → EFN dashboard `schedule-sync` (applies the rules and writes `efn_staffing_sessions`; maintainer-owned repo) → ECCP Staffing (displays and assigns). A new kind of session in the feed needs a matching EFN change merged **before** its flag is enabled: EFN rejects the whole feed on any key it does not recognise. Contract: `ops/eccp-schedule-contract.md`.
+- New feature: planning/spec/ → planning/architecture/ (if schema changes) → src/ → ops/ (if env vars or build config change)
+- Schema change (outside contributors): new `ops/sql/*.sql` file in the PR — see `NON-NEGOTIABLES.md` § Proposing changes; maintainers apply it
+- Schema change (maintainers): apply via the Management API (see `_config/registry/supabase.md` reference), then regenerate `Empowr CIC/projects/supabase/migrations/` with `dump-ledger.mjs` — **not** `src/supabase/migrations/`, which stopped existing here 2026-08-06 (this DB is shared with Waivers and the EFN dashboard; see registry) → update `_config/registry/supabase.md`
+- Go-live: src/ → /pre-deploy-security → /netlify-supabase-check → ops/
+
+## File Placement
+
+- Application code, config, migrations → src/
+- Specs and scope docs → planning/spec/
+- Design and data-model docs → planning/architecture/
+- ADRs → planning/decisions/
+- Deployment and env documentation → ops/
+
+## Deployment
+
+- Platform: AWS Amplify, London (eu-west-2), since 2026-10-30. The old Netlify site is deleted
+- Nightly jobs: AWS Lambda via EventBridge Scheduler (`src/jobs/`, entry `lambda.ts`), redeployed on merge by `.github/workflows/deploy-jobs.yml`
+- Domain: members.empowrcic.org
+- Branch: main
+- Base directory: src/
