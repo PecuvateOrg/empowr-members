@@ -9,6 +9,7 @@ const planId = "00000000-0000-4000-8000-000000000005";
 const occurrence = { id: occurrenceId, offering_id: "offering", starts_at: "2030-12-07T14:00:00Z", ends_at: "2030-12-07T15:00:00Z", status: "scheduled", offering: { title: "Example session" } };
 const subscriber = { id: bookingId, account_id: accountId, participant_id: participantId, source: "member", status: "confirmed", price_paid_pence: 0, credit_applied_pence: 0, stripe_payment_intent_id: null, participant: { name: "Example skater" } };
 let rows: Record<string, unknown>[] = [], racedRows: Record<string, unknown>[] | null = null;
+let skipBookingUpdate = false;
 let claimed = false, readFailure = false, secondReadFailure = false, authorised = true;
 let events: string[] = [], notices: Record<string, unknown>[] = [], occurrenceStatus = "scheduled";
 let creditCalls = 0, refundCalls = 0, coverCalls = 0;
@@ -31,7 +32,7 @@ const service = {
         return { data: { ...occurrence, status: occurrenceStatus }, error: null };
       }
       if (table === "mem_bookings") {
-        if (update) { events.push("booking:cancelled"); return { data: null, error: null }; }
+        if (update) { if (skipBookingUpdate) return { data: null, error: null }; events.push("booking:cancelled"); return { data: { id: filters.id }, error: null }; }
         if (readFailure || (claimed && secondReadFailure)) return { data: null, error: { message: "read failed" } };
         return { data: claimed && racedRows ? racedRows : rows, error: null };
       }
@@ -56,7 +57,7 @@ mock.module("@/lib/revalidate", { namedExports: { revalidateCatalogue: async () 
 mock.module("@/lib/notifications", { namedExports: { sendOccurrenceCancelledEmail: async (_to: string, data: Record<string, unknown>) => { notices.push(data); } } });
 const { cancelOccurrence } = await import("@/lib/occurrence-cancel");
 const { GET } = await import("@/app/api/admin/occurrences/[id]/cancel/route");
-function reset() { rows = []; racedRows = null; claimed = false; readFailure = false; secondReadFailure = false; authorised = true; events = []; notices = []; occurrenceStatus = "scheduled"; creditCalls = 0; refundCalls = 0; coverCalls = 0; }
+function reset() { skipBookingUpdate = false; rows = []; racedRows = null; claimed = false; readFailure = false; secondReadFailure = false; authorised = true; events = []; notices = []; occurrenceStatus = "scheduled"; creditCalls = 0; refundCalls = 0; coverCalls = 0; }
 const cancel = (outcome: "closure" | "credit" | "refund" = "closure") => cancelOccurrence(occurrenceId, { outcome, reason: null, sessions_in_month: 4 }, "staff");
 
 for (const [label, values] of [
@@ -71,7 +72,7 @@ for (const [label, values] of [
     reset(); rows = [{ ...subscriber, source: "online", ...values }];
     const response = await cancel();
     assert.equal(response.status, 409);
-    assert.match((await response.json()).error, /Refund everyone or Credit everyone/);
+    assert.match((await response.json()).error, /Transfer paid bookings/);
     assert.deepEqual(events, []);
     assert.equal(notices.length + refundCalls + creditCalls, 0);
   });
@@ -149,4 +150,10 @@ test("a closure of a free gift keeps the closure outcome without credit", async 
   const response = await cancel(); assert.equal(response.status, 200);
   assert.equal((await response.json()).processed, 2);
   assert.equal(events.filter(e => e === "booking:cancelled").length, 2);
+ });
+
+ test("closure does not email a booking whose status update changed no rows", async () => {
+  reset(); rows = [subscriber]; skipBookingUpdate = true;
+  const response = await cancel(); const body = await response.json();
+  assert.equal(body.processed, 0); assert.equal(body.failed, 1); assert.equal(notices.length, 0);
  });
