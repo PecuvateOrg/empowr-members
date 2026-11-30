@@ -198,9 +198,15 @@ export async function cancelOccurrence(id: string, input: CancelOccurrenceInput,
         if (issued.error) throw issued.error;
         cardPence = subscriberCredit.amountPence;
       } else if (outcome === "closure" || amountPence === 0) {
-        const cancelled = await service.from("mem_bookings").update({status:"cancelled",cancelled_at:new Date().toISOString()})
+        const update = service.from("mem_bookings").update({status:"cancelled",cancelled_at:new Date().toISOString()})
           .eq("id",booking.id).eq("status","confirmed");
-        if (cancelled.error) throw cancelled.error;
+        if (outcome === "closure") {
+          const cancelled = await update.select("id").maybeSingle();
+          if (cancelled.error || !cancelled.data) throw cancelled.error ?? new Error("Booking status changed before closure; check booking.");
+        } else {
+          const cancelled = await update;
+          if (cancelled.error) throw cancelled.error;
+        }
         cardPence = 0;
       } else if (outcome === "refund") {
         const result = await refundBooking(booking.id,booking.account_id);
