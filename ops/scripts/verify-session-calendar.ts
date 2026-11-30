@@ -1,3 +1,4 @@
+import {syncManualStaffingCalendar} from "../../src/lib/manual-staffing-calendar.ts";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import type {SupabaseClient} from "@supabase/supabase-js";
@@ -66,4 +67,60 @@ test("Google list pagination protects later events and failed list never deletes
  await syncSessionCalendar(service([]),transport,now);assert.equal(pages,2);assert.equal(c.events.size,0);
  await assert.rejects(syncSessionCalendar(service([]),{async request(){return {status:503,body:{}};}},now),/list_failed/);
  assert.equal(SESSION_SOURCE,"members-sessions-v1");
+});
+
+const manualUrl = "https://efn.example.test/calendar-feed";
+const manual = {
+  id: "school-meeting-1",
+  status: "scheduled",
+  title: "After-school club",
+  startsAt: "2030-10-19T15:00:00+01:00",
+  endsAt: "2030-10-19T16:00:00+01:00",
+  venue: "School hall",
+};
+const feedPage = (occurrences: unknown[], nextCursor: string | null = null) =>
+  Response.json({ version: 1, occurrences, nextCursor });
+
+test("manual staffing pages create, update and cancel the same Google events", async () => {
+  const c = calendar([occurrenceEvent(occurrence)!]);
+  const other = { ...manual, id: "school-meeting-2", startsAt: "2030-11-02T15:00:00Z", endsAt: "2030-11-02T16:00:00Z" };
+  const sync = (fetchPage: typeof fetch) => syncManualStaffingCalendar(manualUrl, "test-token", c.transport, now, fetchPage);
+
+  await sync(async (input, init) => {
+    assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer test-token");
+    return String(input).includes("cursor=next") ? feedPage([other]) : feedPage([manual], "next");
+  });
+  const mirrored = [...c.events.values()].filter(event => event.id?.startsWith("efn"));
+  assert.equal(mirrored.length, 2);
+  assert.deepEqual(mirrored.map(event => event.start?.dateTime).sort(), [
+    "2030-10-19T14:00:00.000Z", "2030-11-02T15:00:00.000Z",
+  ]);
+
+  const id = mirrored.find(event => event.start?.dateTime === "2030-10-19T14:00:00.000Z")!.id!;
+  const updated = { ...manual, venue: "Other hall" };
+  await sync(async () => feedPage([updated]));
+  assert.equal(c.events.get(id)?.location, "Other hall");
+  assert.equal(c.events.size, 3);
+  c.calls.length = 0;
+  await sync(async () => feedPage([updated]));
+  assert.deepEqual(c.calls, ["GET"]);
+
+  await sync(async () => feedPage([{ id: manual.id, status: "cancelled" }]));
+  assert.equal(c.events.has(id), false);
+  assert.equal(c.events.size, 2);
+});
+
+test("failed or malformed later EFN pages never touch the calendar", async () => {
+  const c = calendar();
+  for (const badPage of [
+    new Response(null, { status: 503 }),
+    feedPage([{ id: manual.id, status: "unknown" }]),
+    feedPage([], "next"),
+  ]) {
+    await assert.rejects(syncManualStaffingCalendar(
+      manualUrl, "test-token", c.transport, now,
+      async input => String(input).includes("cursor=next") ? badPage : feedPage([manual], "next"),
+    ), /manual_staffing_calendar_/);
+    assert.deepEqual(c.calls, []);
+  }
 });
