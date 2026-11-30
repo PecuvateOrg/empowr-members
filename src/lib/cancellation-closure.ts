@@ -24,7 +24,7 @@ export function closureExposure(bookings: ClosureBooking[]) {
 
 export function closureRefusal(summary: ReturnType<typeof closureExposure>): string | null {
   return summary.protected_bookings > 0
-    ? `This session has ${summary.protected_bookings} paid or payment-pending booking(s), with a booking value of ${formatPrice(summary.protected_value_pence)}. Choose Refund everyone or Credit everyone; cancellation without compensation is unavailable.`
+    ? `This session has ${summary.protected_bookings} paid or payment-pending booking(s), with a booking value of ${formatPrice(summary.protected_value_pence)}. Transfer paid bookings to an agreed alternative session or resolve them individually, and resolve any pending payments before cancelling without compensation.`
     : null;
 }
 
