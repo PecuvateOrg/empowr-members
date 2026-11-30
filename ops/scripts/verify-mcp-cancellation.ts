@@ -52,7 +52,7 @@ test('closure preview refuses paid, credit-note and payment-pending bookings wit
     { status: 'pending_payment', price_paid_pence: 1500 }, { stripe_payment_intent_id: 'pi_fixture' },
   ]) {
     reset(); bookings = [{ ...subscriber, ...values }];
-    await assert.rejects(run('preview_cancel_session', { session_id: session, outcome: 'closure' }), /Refund everyone or Credit everyone/);
+    await assert.rejects(run('preview_cancel_session', { session_id: session, outcome: 'closure' }), /Transfer paid bookings/);
     assert.equal(preview, null); assert.deepEqual(executions, []);
   }
 });
