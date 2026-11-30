@@ -15,6 +15,7 @@ import {
   listUpcomingOccurrencesForDashboard,
 } from "@/lib/admin-data";
 import { createOccurrence, updateOccurrence } from "@/lib/occurrence-admin";
+import { closureExposure, closureRefusal } from "@/lib/cancellation-closure";
 import { cancelOccurrence } from "@/lib/occurrence-cancel";
 import { occurrenceSchema } from "@/lib/validation";
 import { KIND_LABELS, formatPrivateSlot, privateBlockSchema, type PrivateKind } from "@/lib/private-bookings";
@@ -163,8 +164,8 @@ async function sessionsInMonth(db: ReturnType<typeof createServiceClient>, offer
 
 const previewCancelInput = z.object({
   session_id: z.uuid(),
-  outcome: z.enum(["credit", "refund"]).describe(
-    "Ask the person which, if they have not said. 'credit': paid bookings get account credit and subscribers get pro-rata credit. 'refund': paid bookings are refunded to the card they paid with (any part paid with credit comes back as credit); subscribers get nothing."
+  outcome: z.enum(["credit", "refund", "closure"]).describe(
+    "Ask the person which, if they have not said. 'credit': paid bookings get account credit and subscribers get pro-rata credit. 'refund': paid bookings are refunded to the card they paid with (any part paid with credit comes back as credit); subscribers get nothing. 'closure': only subscriber reservations and free bookings; refused if any paid or payment-pending booking exists. No refund or credit note is issued."
   ),
   reason: z.string().trim().max(500).optional().describe("Shown to families in the cancellation email."),
 });
@@ -624,7 +625,7 @@ export const TOOLS: Record<string, Tool> = {
     title: "Preview cancelling a session",
     kind: "read",
     description:
-      `Step 1 of 2 to cancel a session (Empowr cancelling). Changes nothing. What cancelling does: with outcome 'credit' paid bookings get account credit and subscribers pro-rata credit; with 'refund' paid bookings get their money back to the card (at most ${pounds(MAX_REFUND_PENCE)} per session) and subscribers get nothing; free bookings and unpaid holds are released; every family is emailed. Show the person the preview.`,
+      `Step 1 of 2 to cancel a session (Empowr cancelling). Changes nothing. What cancelling does: with outcome 'credit' paid bookings get account credit and subscribers pro-rata credit; with 'refund' paid bookings get their money back to the card (at most ${pounds(MAX_REFUND_PENCE)} per session) and subscribers get nothing; with 'closure' only subscriber reservations and free bookings may be cancelled, with no compensation; paid or payment-pending bookings block it; free bookings are cancelled; all pending payment holds block closure. For refund or credit, unpaid holds are released; every family with a confirmed booking is emailed. Show the person the preview.`,
     roles: ["admin"],
     input: previewCancelInput,
     run: async (args: z.infer<typeof previewCancelInput>, caller) => {
@@ -640,11 +641,16 @@ export const TOOLS: Record<string, Tool> = {
       if (o.status === "cancelled_by_empowr") throw new ToolRefusal("This session is already cancelled.");
       const { data: rows, error: be } = await db
         .from("mem_bookings")
-        .select("account_id, status, source, price_paid_pence, subscriber_gift, discount_code_id")
+        .select("account_id, status, source, price_paid_pence, credit_applied_pence, stripe_payment_intent_id, subscriber_gift, discount_code_id")
         .eq("occurrence_id", args.session_id)
         .in("status", ["confirmed", "pending_payment"]);
       if (be) throw new Error(`bookings read failed: ${be.message}`);
       const bookings = rows ?? [];
+      const exposure = closureExposure(bookings);
+      if (args.outcome === "closure") {
+        const refusal = closureRefusal(exposure);
+        if (refusal) throw new ToolRefusal(refusal);
+      }
       const confirmed = bookings.filter((b) => b.status === "confirmed");
       const paid = confirmed.filter((b) => (b.price_paid_pence ?? 0) > 0);
       const result = {
@@ -652,9 +658,12 @@ export const TOOLS: Record<string, Tool> = {
         confirmed_bookings: confirmed.length,
         families: new Set(confirmed.map((b) => b.account_id)).size,
         paid_bookings: paid.length,
-        credit_for_paid_pence: paid.reduce((t, b) => t + (b.price_paid_pence ?? 0), 0),
-        subscriber_bookings: confirmed.filter((b) => b.source === "member" && !b.price_paid_pence && !b.subscriber_gift && !b.discount_code_id).length,
-        free_bookings: confirmed.filter((b) => (!(b.source === "member") || b.subscriber_gift || b.discount_code_id) && !b.price_paid_pence).length,
+        protected_bookings: exposure.protected_bookings,
+        protected_value_pence: exposure.protected_value_pence,
+        pending_payments: exposure.pending_payments,
+        credit_for_paid_pence: args.outcome === "closure" ? 0 : paid.reduce((t, b) => t + (b.price_paid_pence ?? 0), 0),
+        subscriber_bookings: confirmed.filter((b) => b.source === "member" && !b.price_paid_pence && !b.credit_applied_pence && !b.subscriber_gift && !b.discount_code_id).length,
+        free_bookings: confirmed.filter((b) => (!(b.source === "member") || b.subscriber_gift || b.discount_code_id) && !b.price_paid_pence && !b.credit_applied_pence).length,
         unpaid_holds_released: bookings.length - confirmed.length,
         outcome: args.outcome,
         sessions_in_month: null as number | null,
@@ -673,7 +682,9 @@ export const TOOLS: Record<string, Tool> = {
       return {
         preview_id: previewId,
         ...result,
-        [args.outcome === "refund" ? "refund_up_to" : "credit_for_paid"]: pounds(result.credit_for_paid_pence),
+        ...(args.outcome === "closure"
+          ? { compensation: "No refund or credit note" }
+          : { [args.outcome === "refund" ? "refund_up_to" : "credit_for_paid"]: pounds(result.credit_for_paid_pence) }),
         reason: args.reason ?? null,
       };
     },
@@ -683,7 +694,7 @@ export const TOOLS: Record<string, Tool> = {
     title: "Cancel a session",
     kind: "destructive", external: true,
     description:
-      `Step 2 of 2: cancels the previewed session. Cannot be undone: it comes off sale, credit or refunds are issued and families are emailed. Only after the person has said yes.`,
+      `Step 2 of 2: cancels the previewed session. Cannot be undone: it comes off sale and families are emailed. Compensation depends on the previewed outcome. Only after the person has said yes.`,
     roles: ["admin"],
     input: cancelInput,
     run: async (args: z.infer<typeof cancelInput>, caller) => {

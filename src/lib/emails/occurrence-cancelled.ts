@@ -1,8 +1,6 @@
 // Empowr-cancels-the-session notice — sent from the Step 8 admin
 // cancel-occurrence flow to every booking on a cancelled occurrence.
-// Empowr chose the remedy (refund or credit) per booking; the member is
-// told what happened, not asked. Built now so Step 8 only calls the
-// orchestrator.
+// The notice explains the outcome selected by the administrator.
 import {
   emailLayout,
   detailRow,
@@ -10,7 +8,7 @@ import {
   ctaButton,
   esc,
   EMAIL_BRAND,
-} from "@/lib/email";
+} from "@/lib/emails/shell";
 import { formatPrice, formatDate } from "@/lib/format";
 import { membersUrl } from "@/lib/links";
 import type { BookingEmailSummary, BuiltEmail, CancellationOutcome } from "./types";
@@ -34,11 +32,14 @@ export function buildOccurrenceCancelledEmail(
   const names = data.participantNames.map(esc).join(", ");
   const { outcome } = data;
 
-  // A free place (subscriber gift, 100% code) gets neither refund nor credit.
+  // A free gift/code place gets no money back. Closure notices also apply
+  // to monthly subscriber reservations, so keep their wording explicit.
   const free = data.freePlaces === true;
-  const outcomeLine = free
-    ? `Nothing was charged for ${data.participantNames.length > 1 ? "these places" : "this place"}, so there's nothing to refund.`
-    : outcome.kind === "refund"
+  const outcomeLine = outcome.kind === "closure"
+    ? "No refund or credit note will be issued for this session."
+    : free
+      ? `Nothing was charged for ${data.participantNames.length > 1 ? "these places" : "this place"}, so there's nothing to refund.`
+      : outcome.kind === "refund"
       ? `We've submitted a card refund of <strong>${esc(
           formatPrice(outcome.amountPence)
         )}</strong> to your original payment method — no action needed. Card refunds usually land within 5–10 working days.${outcome.creditPence ? ` We have also returned ${esc(formatPrice(outcome.creditPence))} to your original credit notes, keeping their expiry dates.` : ""}`
@@ -54,7 +55,7 @@ export function buildOccurrenceCancelledEmail(
     detailRow("Session", esc(data.offeringTitle)),
     detailRow("Was booked", esc(data.when)),
     detailRow("Who", names),
-    free ? "" : detailRow(
+    free || outcome.kind === "closure" ? "" : detailRow(
       outcome.kind === "refund" ? "Refunded" : "Credited",
       esc(formatPrice(outcome.amountPence))
     ),
@@ -76,7 +77,7 @@ ${ctaButton("Book another session", membersUrl("/sessions"))}
     subject: `Session cancelled — ${data.offeringTitle}`,
     html: emailLayout(body, {
       preheader: `We've had to cancel ${data.offeringTitle} on ${data.when}${
-        free ? "." : ` — you've been ${outcome.kind === "refund" ? "refunded" : "credited"}.`
+        free || outcome.kind === "closure" ? "." : ` — you've been ${outcome.kind === "refund" ? "refunded" : "credited"}.`
       }`,
       heading: "We've had to cancel a session",
     }),

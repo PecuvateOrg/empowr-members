@@ -1,3 +1,4 @@
+import { closureExposure, closureRefusal } from "@/lib/cancellation-closure";
 import { randomUUID } from "node:crypto";
 import { refundBooking } from "@/lib/credits";
 import { coverForOccurrence, plansForOccurrence } from "@/lib/membership";
@@ -8,7 +9,7 @@ import { subscriberCancellationCredit } from "@/lib/subscriber-cancellation-cred
 // default); this route is the only way a refund or credit gets issued,
 // and it's always an explicit, human, per-occurrence admin decision — the
 // discretionary exception the Terms & Conditions describe. The admin
-// picks ONE outcome (refund or credit) applied to every confirmed booking
+// picks one outcome (refund, credit, or closure) applied to every confirmed booking
 // on the occurrence; unpaid pending_payment holds are just released.
 // Bookings that already settled (cancelled/credited/refunded/attended/
 // no_show) are left alone. Confirmed bookings for the same account are
@@ -29,6 +30,7 @@ type BookingRow = {
   source: string;
   status: string;
   price_paid_pence: number | null;
+  credit_applied_pence: number | null;
   subscriber_gift: boolean;
   discount_code_id: string | null;
   stripe_payment_intent_id: string | null;
@@ -72,7 +74,7 @@ export async function cancelOccurrence(id: string, input: CancelOccurrenceInput,
   const { data: bookingRows, error: bookingsError } = await service
     .from("mem_bookings")
     .select(
-      "id, account_id, participant_id, source, status, price_paid_pence, subscriber_gift, discount_code_id, stripe_payment_intent_id, participant:mem_participants(name)"
+      "id, account_id, participant_id, source, status, price_paid_pence, credit_applied_pence, subscriber_gift, discount_code_id, stripe_payment_intent_id, participant:mem_participants(name)"
     )
     .eq("occurrence_id", id)
     .in("status", ["confirmed", "pending_payment"]);
@@ -84,8 +86,13 @@ export async function cancelOccurrence(id: string, input: CancelOccurrenceInput,
     );
   }
   const bookings = (bookingRows ?? []) as unknown as BookingRow[];
-  const confirmed = bookings.filter((b) => b.status === "confirmed");
-  const pending = bookings.filter((b) => b.status === "pending_payment");
+  let confirmed = bookings.filter((b) => b.status === "confirmed");
+  let pending = bookings.filter((b) => b.status === "pending_payment");
+
+  if (outcome === "closure") {
+    const refusal = closureRefusal(closureExposure(bookings));
+    if (refusal) return NextResponse.json({ error: refusal }, { status: 409 });
+  }
 
   // Resolve every subscriber before claiming the date. Missing/ambiguous
   // entitlement must not silently turn a promised credit into £0.
@@ -93,7 +100,7 @@ export async function cancelOccurrence(id: string, input: CancelOccurrenceInput,
   if (outcome === "credit") {
     // £0 is not enough to mean a subscription session: a free subscriber event
     // ticket and a booking made free by a discount code are also £0. No credit.
-    const subscribers = confirmed.filter(b => b.source === "member" && !b.price_paid_pence && !b.subscriber_gift && !b.discount_code_id);
+    const subscribers = confirmed.filter(b => b.source === "member" && !b.price_paid_pence && !b.credit_applied_pence && !b.subscriber_gift && !b.discount_code_id);
     if (subscribers.length) {
       try {
         const [covers, plans] = await Promise.all([
@@ -130,6 +137,27 @@ export async function cancelOccurrence(id: string, input: CancelOccurrenceInput,
     );
   }
 
+  if (outcome === "closure") {
+    // Claiming the occurrence closes sales under the same row lock used by
+    // booking holds. Re-read afterwards to catch holds created since preflight.
+    const latest = await service.from("mem_bookings").select("id, account_id, participant_id, source, status, price_paid_pence, credit_applied_pence, subscriber_gift, discount_code_id, stripe_payment_intent_id, participant:mem_participants(name)")
+      .eq("occurrence_id", id).in("status", ["confirmed", "pending_payment"]);
+    const refusal = latest.error ? "Could not recheck bookings. Please try again."
+      : closureRefusal(closureExposure(latest.data ?? []));
+    if (refusal) {
+      const restored = await service.from("mem_occurrences").update({ status: occurrence.status })
+        .eq("id", id).eq("status", "cancelled_by_empowr").select("id").maybeSingle();
+      if (restored.error || !restored.data) {
+        console.error("admin closure: could not restore date after safety refusal", id, restored.error);
+        return NextResponse.json({ error: "Cancellation stopped without changing bookings. The date could not be reopened; please check its status." }, { status: 500 });
+      }
+      return NextResponse.json({ error: refusal }, { status: latest.error ? 500 : 409 });
+    }
+    const refreshed = (latest.data ?? []) as unknown as BookingRow[];
+    confirmed = refreshed.filter(b => b.status === "confirmed");
+    pending = refreshed.filter(b => b.status === "pending_payment");
+  }
+
   if (pending.length > 0) {
     await service
       .from("mem_bookings")
@@ -155,7 +183,7 @@ export async function cancelOccurrence(id: string, input: CancelOccurrenceInput,
     try {
       let cardPence = amountPence;
       let creditPence = 0;
-      const subscriberCredit = subscriberCredits.get(booking.id);
+      const subscriberCredit = outcome === "credit" ? subscriberCredits.get(booking.id) : undefined;
       if (subscriberCredit) {
         // A stable request id (the booking id) prevents duplicate compensation.
         // This is account credit: the £0 reservation is not a paid booking.
@@ -169,10 +197,17 @@ export async function cancelOccurrence(id: string, input: CancelOccurrenceInput,
         });
         if (issued.error) throw issued.error;
         cardPence = subscriberCredit.amountPence;
-      } else if (amountPence === 0) {
-        const cancelled = await service.from("mem_bookings").update({status:"cancelled",cancelled_at:new Date().toISOString()})
+      } else if (outcome === "closure" || amountPence === 0) {
+        const update = service.from("mem_bookings").update({status:"cancelled",cancelled_at:new Date().toISOString()})
           .eq("id",booking.id).eq("status","confirmed");
-        if (cancelled.error) throw cancelled.error;
+        if (outcome === "closure") {
+          const cancelled = await update.select("id").maybeSingle();
+          if (cancelled.error || !cancelled.data) throw cancelled.error ?? new Error("Booking status changed before closure; check booking.");
+        } else {
+          const cancelled = await update;
+          if (cancelled.error) throw cancelled.error;
+        }
+        cardPence = 0;
       } else if (outcome === "refund") {
         const result = await refundBooking(booking.id,booking.account_id);
         cardPence = result.card_pence; creditPence = result.credit_pence;
@@ -226,12 +261,14 @@ export async function cancelOccurrence(id: string, input: CancelOccurrenceInput,
       outcome:
         outcome === "refund"
           ? { kind: "refund", amountPence: group.total, creditPence: group.credit }
-          : { kind: "credit", amountPence: group.total, expiresOn: expiresOn! },
+          : outcome === "closure"
+            ? { kind: "closure" }
+            : { kind: "credit", amountPence: group.total, expiresOn: expiresOn! },
       reason: reason ?? undefined,
       freePlaces: succeeded
         .filter(item => item.booking.account_id === accountId)
         // Free = cost nothing. A code can be on a part-discounted or unaffected booking.
-        .every(item => !item.booking.price_paid_pence && (item.booking.subscriber_gift || !!item.booking.discount_code_id)),
+        .every(item => !item.booking.price_paid_pence && !item.booking.credit_applied_pence && (item.booking.subscriber_gift || !!item.booking.discount_code_id)),
       creditExplanations: succeeded
         .filter(item => item.booking.account_id === accountId && subscriberCredits.has(item.booking.id))
         .map(item => `${item.booking.participant?.name ?? "Subscriber"}: ${subscriberCredits.get(item.booking.id)!.explanation}`),

@@ -7,6 +7,7 @@ import type { AdminOccurrence, AdminVenue } from "@/lib/admin-data";
 import { EMPTY_TALLY, hasHistory, occupied } from "@/lib/booking-tally";
 import type { OccurrenceInput } from "@/lib/validation";
 import { Button, FormNotice, Textarea, Label } from "@/components/ui/form";
+import { closureRefusal } from "@/lib/cancellation-closure";
 import { formatOccurrence } from "@/lib/format";
 import { OccurrenceForm } from "@/components/admin/OccurrenceForm";
 
@@ -161,14 +162,22 @@ function OccurrenceRow({
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState("");
   const [sessionsInMonth, setSessionsInMonth] = useState(4);
-  const [submitting, setSubmitting] = useState<"refund" | "credit" | null>(null);
+  const [submitting, setSubmitting] = useState<"refund" | "credit" | "closure" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
 
-  async function doCancel(outcome: "refund" | "credit") {
+  async function doCancel(outcome: NonNullable<typeof submitting>) {
     setSubmitting(outcome);
     setError(null);
     try {
+      if (outcome === "closure") {
+        const preview = await fetch(`/api/admin/occurrences/${occurrence.id}/cancel`, { cache: "no-store" });
+        const summary = await preview.json();
+        if (!preview.ok) throw new Error(summary.error ?? "Could not check bookings.");
+        const refusal = closureRefusal(summary);
+        if (refusal) { setError(refusal); return; }
+        if (!window.confirm(`Cancel this date and notify ${summary.confirmed_bookings} booked skater(s) without compensation? Paid or payment-pending bookings: 0. Booking value forfeited: £0.00. Subscribers will receive no pro-rata credit.`)) return;
+      }
       const res = await fetch(`/api/admin/occurrences/${occurrence.id}/cancel`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -181,15 +190,15 @@ function OccurrenceRow({
       }
       setResult(
         `Cancelled — ${body.processed} booking${body.processed === 1 ? "" : "s"} ${
-          outcome === "refund" ? "refunded" : "credited"
+          outcome === "closure" ? "cancelled without a refund or credit note" : outcome === "refund" ? "refunded" : "credited"
         }${body.releasedPending ? `, ${body.releasedPending} unpaid hold(s) released` : ""}${
           body.failed ? `, ${body.failed} failed — check logs` : ""
         }.`
       );
       onCancelled();
       setCancelling(false);
-    } catch {
-      setError("Could not cancel this session.");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not cancel this session.");
     } finally {
       setSubmitting(null);
     }
@@ -280,7 +289,11 @@ function OccurrenceRow({
             this month, rounded to the nearest penny. Credit is available for
             future bookings; the email explains the calculation and expiry.
             Refund everyone refunds paid bookings only; subscribers receive no
-            refund or credit. Unpaid holds are released.
+            refund or credit. Cancel without refund or credit is for closures and
+            membership break days with only subscriber reservations or free bookings.
+            Transfer paid bookings to an agreed alternative session or resolve them individually before using this option.
+            Subscribers receive no pro-rata credit with this option.
+            For cancellation without compensation, all pending payment holds must be resolved first. For refund or credit, unpaid holds are released.
           </p>
           <div>
             <Label htmlFor={`sessions-${occurrence.id}`}>Sessions this month (subscriber credit)</Label>
@@ -316,6 +329,9 @@ function OccurrenceRow({
             </Button>
             <Button variant="secondary" onClick={() => doCancel("credit")} disabled={submitting !== null}>
               {submitting === "credit" ? "Crediting everyone…" : "Credit everyone"}
+            </Button>
+            <Button variant="secondary" onClick={() => doCancel("closure")} disabled={submitting !== null}>
+              {submitting === "closure" ? "Cancelling…" : "Cancel without refund or credit"}
             </Button>
             <Button
               variant="secondary"
