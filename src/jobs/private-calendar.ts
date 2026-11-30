@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { googleTransport, syncPrivateCalendar } from "../lib/private-calendar";
+import { syncManualStaffingCalendar } from "../lib/manual-staffing-calendar";
 import { syncSessionCalendar } from "../lib/session-calendar";
 
 // AWS EventBridge: rate(5 minutes), input {"job":"private-calendar"}.
@@ -17,7 +18,15 @@ export default async function privateCalendar(): Promise<Response> {
   try {
     const service = createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
     const transport=googleTransport(calendarId,credentials,process.env.MEMBERS_GOOGLE_CALENDAR_SUBJECT);
-    const results=await Promise.allSettled([syncPrivateCalendar(service,transport),syncSessionCalendar(service,transport)]);
+    const work = [syncPrivateCalendar(service, transport), syncSessionCalendar(service, transport)];
+    if (process.env.MEMBERS_EFN_MANUAL_CALENDAR_ENABLED === "1") {
+      const feedUrl = process.env.MEMBERS_EFN_MANUAL_CALENDAR_URL;
+      const feedToken = process.env.MEMBERS_EFN_MANUAL_CALENDAR_TOKEN;
+      work.push(feedUrl && feedToken
+        ? syncManualStaffingCalendar(feedUrl, feedToken, transport)
+        : Promise.reject(new Error("manual_staffing_calendar_configuration_missing")));
+    }
+    const results = await Promise.allSettled(work);
     const result=results.reduce((total,r)=>({synced:total.synced+(r.status==="fulfilled"?r.value.synced:0),failed:total.failed+(r.status==="fulfilled"?r.value.failed:1)}),{synced:0,failed:0});
     console.log("private_calendar_sync",result);
     return new Response(null,{status:result.failed ? 500 : 200});

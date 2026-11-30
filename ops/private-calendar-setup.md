@@ -96,3 +96,32 @@ API contracts: [service account auth](https://developers.google.com/identity/pro
 - Dedicated Google service account (address in the private hub notes);
   the target calendar must be shared with it as **Make changes to events** (free/busy or read-only
   sharing makes every write fail with 403).
+
+## Proposed EFN feed for manual staffing sessions
+
+The Lambda can mirror school term occurrences and one-off sessions entered in
+ECCP once EFN implements this contract. Configure the dedicated HTTPS endpoint
+in `MEMBERS_EFN_MANUAL_CALENDAR_URL` and its read-only bearer credential in
+`MEMBERS_EFN_MANUAL_CALENDAR_TOKEN`. Leave
+`MEMBERS_EFN_MANUAL_CALENDAR_ENABLED` unset until the EFN endpoint and a test
+calendar have been verified. Set it to `1` to enable the additional sync.
+
+Each GET returns JSON with `version: 1`, `occurrences` (up to 250 records), and
+`nextCursor` (an opaque string or null on the final page). The client supplies
+the cursor on subsequent requests. The feed should provide consistent
+pagination across a run. Return only manual occurrences, using a stable ID for
+each meeting that survives changes to its date, time or venue.
+
+- Scheduled record: `id`, `status: "scheduled"`, `title`, `startsAt`, `endsAt`
+  (ISO 8601 timestamps with offsets), and `venue` (display text or null).
+  Include future and ongoing sessions and modified records EFN must reconcile.
+- Cancelled record: `id` and `status: "cancelled"`. Keep cancellation records
+  available at least through the superseded event's original end time. EFN must
+  retain a cancellation record if it removes a previously published session.
+  An omitted occurrence does not delete a Google event.
+
+The Google integration owns only events marked `efn-manual-staffing-v1`. It
+includes session logistics only and sends no invitations. Test a multi-date
+school term, a one-off, a venue or time change, a cancellation, a failed page
+read, and a retry. Accepted coach assignments use the existing ECCP My Shifts
+subscription independently.
