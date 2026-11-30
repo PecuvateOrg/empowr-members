@@ -291,7 +291,7 @@ function OccurrenceRow({
             Refund everyone refunds paid bookings only; subscribers receive no
             refund or credit. Cancel without refund or credit is for closures and
             membership break days with only subscriber reservations or free bookings.
-            It is blocked if any booking is paid by card or credit note, or has a payment pending.
+            Transfer paid bookings to an agreed alternative session or resolve them individually before using this option.
             Subscribers receive no pro-rata credit with this option.
             For cancellation without compensation, all pending payment holds must be resolved first. For refund or credit, unpaid holds are released.
           </p>
