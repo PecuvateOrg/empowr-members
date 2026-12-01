@@ -7,10 +7,10 @@
 // break the build. Nothing here touches the database, so nothing here needs
 // to be server-only — the queries stay in admin-data and hand these shapes out.
 
-/** The booking statuses that occupy a place. Re-exported from business-rules
- *  so this module owns no second definition of "taken" — mem_hold_bookings()
- *  and the public capacity RPCs count exactly the same three in SQL. */
-import { LIVE_BOOKING_STATUSES } from "@/lib/business-rules";
+/** Whether a status occupies a place comes from the Booking engine (pinned
+ *  version), so this module owns no definition of "taken". mem_hold_bookings()
+ *  and the public capacity RPCs count the same three statuses in SQL. */
+import { isTaken } from "@pecuvate/booking-engine";
 
 /**
  * `paid` and `subscribed` are split because they are not the same fact to
@@ -62,7 +62,7 @@ export function addToTally(
   status: string,
   source: string
 ): void {
-  if (!LIVE_BOOKING_STATUSES.includes(status)) {
+  if (!isTaken(status)) {
     tally.inactive += 1;
   } else if (source === "member") {
     // A place materialised from a Subscription, at £0.

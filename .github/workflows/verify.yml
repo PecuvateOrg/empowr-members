@@ -59,6 +59,8 @@ jobs:
 
       - name: Install
         run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_READ_TOKEN }}
 
       - name: Typecheck
         run: npx tsc --noEmit -p tsconfig.json
