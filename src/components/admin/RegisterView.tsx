@@ -101,7 +101,7 @@ export function RegisterView({
           <p className="mt-2 text-sm font-semibold text-mid">
             {expected} people are entitled to attend a {capacity}-place session.
             The booking system does not count people under Recently subscribed,
-            or anyone already checked in, so it has counted only{" "}
+            so it has counted only{" "}
             {systemCount}
             {stillSellable !== null && stillSellable > 0 ? (
               <>

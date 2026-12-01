@@ -48,12 +48,9 @@ export function summariseRegister({
 }: RegisterCounts): RegisterSummary {
   const expected = confirmed + attended + pending + subscribers;
 
-  // Mirrors mem_hold_bookings(): status in ('pending_payment','confirmed').
-  // `attended` is deliberately absent because the RPC omits it too — so as
-  // staff check people in this number falls and the session appears to regain
-  // space it does not have. That is a real second gap, not a rounding
-  // artefact, and it is why stillSellable can grow during a session.
-  const systemCount = confirmed + pending;
+  // Mirrors mem_hold_bookings(): status in ('pending_payment','confirmed','attended')
+  // (attended added 2026-09-01), so checking people in never makes space appear.
+  const systemCount = confirmed + attended + pending;
 
   return {
     expected,

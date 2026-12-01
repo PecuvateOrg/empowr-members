@@ -37,10 +37,10 @@ test('the same session without subscribers is not over capacity', () => {
   assert.equal(s.overCapacity, false)
 })
 
-test('checking people in makes the system think space reappeared', () => {
-  // The RPC counts only ('pending_payment','confirmed'). Move ten of twenty
-  // confirmed bookings to attended and its count halves, even though the same
-  // twenty people are in the room.
+test('checking people in does not make space reappear', () => {
+  // mem_hold_bookings() counts ('pending_payment','confirmed','attended') since
+  // 2026-09-01. Move ten of twenty confirmed bookings to attended: the same
+  // twenty people are in the room and nothing more is sellable.
   const before = summariseRegister({
     confirmed: 20, attended: 0, pending: 0, subscribers: 0, capacity: 20,
   })
@@ -48,8 +48,8 @@ test('checking people in makes the system think space reappeared', () => {
     confirmed: 10, attended: 10, pending: 0, subscribers: 0, capacity: 20,
   })
   assert.equal(before.expected, after.expected, 'the same people are present')
-  assert.equal(before.stillSellable, 0)
-  assert.equal(after.stillSellable, 10, 'ten walk-in places appear out of nowhere')
+  assert.equal(after.systemCount, 20)
+  assert.equal(after.stillSellable, 0, 'no walk-in places appear out of nowhere')
 })
 
 test('exactly at capacity is not over capacity', () => {
