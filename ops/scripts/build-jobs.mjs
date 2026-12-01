@@ -15,7 +15,7 @@ await build({
   outfile: path.join(root, "ops", "dist", "jobs", "index.mjs"),
   bundle: true,
   platform: "node",
-  target: "node22",
+  target: "node24",
   format: "esm",
   tsconfig: "tsconfig.json",
   // ESM bundles of CommonJS dependencies still call require() for Node builtins.

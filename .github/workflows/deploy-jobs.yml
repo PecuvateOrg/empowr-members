@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - run: npm ci
         working-directory: src
       - run: node ops/scripts/build-jobs.mjs
@@ -40,3 +40,9 @@ jobs:
           aws lambda update-function-code --function-name empowr-members-calendar \
             --zip-file fileb://ops/dist/jobs.zip --query CodeSha256 --output text
           aws lambda wait function-updated-v2 --function-name empowr-members-calendar
+          # This workflow ships code only; the runtime is set on the function. Fail loudly if the two drift
+          # (bundle target is node24 in build-jobs.mjs; runtime-eol check in _config/agent-os warns ahead).
+          for f in empowr-members-jobs empowr-members-calendar; do
+            rt=$(aws lambda get-function-configuration --function-name $f --query Runtime --output text)
+            [ "$rt" = nodejs24.x ] || { echo "::error::$f runs $rt, bundle targets nodejs24.x"; exit 1; }
+          done
