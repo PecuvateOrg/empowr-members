@@ -25,6 +25,8 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_READ_TOKEN }}
         working-directory: src
       - run: node ops/scripts/build-jobs.mjs
       - run: cd ops/dist/jobs && zip -q ../jobs.zip index.mjs

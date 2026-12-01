@@ -6,14 +6,16 @@ applications:
         preBuild:
           commands:
             - nvm use 22
-            - npm ci
+            # @pecuvate/* engine packages are private on GitHub Packages; src/.npmrc reads
+            # NODE_AUTH_TOKEN. The read-only key comes from the SSM `secrets` JSON (never logged).
+            - export NODE_AUTH_TOKEN=$(node -e 'process.stdout.write(JSON.parse(process.env.secrets||"{}").GH_PACKAGES_READ_TOKEN||"")') && test -n "$NODE_AUTH_TOKEN" && npm ci
         build:
           commands:
             # Amplify passes the app's SSM SecureStrings to the build only, as the
             # JSON env var `secrets`. Next reads server env from .env.production at
             # runtime and inlines NEXT_PUBLIC_* at build, so write them first.
             # Key names are logged, never values.
-            - node -e 'const s=JSON.parse(process.env.secrets||"{}");require("fs").writeFileSync(".env.production",Object.entries(s).map(([k,v])=>k+"="+v).join("\n")+"\n",{mode:0o600});console.log("runtime env keys:",Object.keys(s).join(", ")||"(none)")'
+            - node -e 'const s=JSON.parse(process.env.secrets||"{}");require("fs").writeFileSync(".env.production",Object.entries(s).filter(([k])=>k!=="GH_PACKAGES_READ_TOKEN").map(([k,v])=>k+"="+v).join("\n")+"\n",{mode:0o600});console.log("runtime env keys:",Object.keys(s).join(", ")||"(none)")'
             - npm run build
       artifacts:
         baseDirectory: .next
