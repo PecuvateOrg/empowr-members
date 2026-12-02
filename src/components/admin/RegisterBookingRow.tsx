@@ -58,12 +58,14 @@ export function RegisterBookingRow({
   courseCheckedIn = false,
   checkinDisabled = false,
   canTransferBooking = false,
+  canReleaseHolds = true,
 }: {
   booking: RegisterRow;
   courseSessionDate?: string;
   courseCheckedIn?: boolean;
   checkinDisabled?: boolean;
   canTransferBooking?: boolean;
+  canReleaseHolds?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const detailId = useId();
@@ -128,7 +130,7 @@ export function RegisterBookingRow({
               }
               courseSessionDate={courseSessionDate}
             />
-          ) : booking.status === "pending_payment" ? (
+          ) : booking.status === "pending_payment" && canReleaseHolds ? (
             <ReleaseHoldButton bookingId={booking.id} />
           ) : (
             <span className="text-muted">—</span>

@@ -30,12 +30,14 @@ export function RegisterView({
   backLabel,
   guideHref,
   canTransferBookings = false,
+  canReleaseHolds = true,
 }: {
   register: RegisterOccurrence;
   backHref: string;
   backLabel: string;
   guideHref: string;
   canTransferBookings?: boolean;
+  canReleaseHolds?: boolean;
 }) {
   const active = register.bookings.filter(
     (b) => b.status === "confirmed" || b.status === "attended"
@@ -151,6 +153,7 @@ export function RegisterView({
                 <RegisterBookingRow
                   key={booking.id}
                   booking={booking}
+                  canReleaseHolds={canReleaseHolds}
                   canTransferBooking={canTransferBookings}
                 />
               ))}

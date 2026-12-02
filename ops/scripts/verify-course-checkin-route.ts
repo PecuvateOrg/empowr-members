@@ -15,9 +15,9 @@ mock.module("next/server", {
     },
   },
 });
-mock.module("@/lib/admin", {
+mock.module("@/lib/checkin-access", {
   namedExports: {
-    getAuthedCheckinStaff: async () => (authorised ? { id: "staff-id" } : null),
+    getCheckinAccess: async () => (authorised ? { kind: "members-user", id: "staff-id" } : null),
   },
 });
 mock.module("@/lib/admin-data", {
