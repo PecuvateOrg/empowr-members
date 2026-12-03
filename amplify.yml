@@ -5,7 +5,7 @@ applications:
       phases:
         preBuild:
           commands:
-            - nvm use 22
+            - nvm install 24 && nvm use 24
             # @pecuvate/* engine packages are private on GitHub Packages; src/.npmrc reads
             # NODE_AUTH_TOKEN. The read-only key comes from the SSM `secrets` JSON (never logged).
             - export NODE_AUTH_TOKEN=$(node -e 'process.stdout.write(JSON.parse(process.env.secrets||"{}").GH_PACKAGES_READ_TOKEN||"")') && test -n "$NODE_AUTH_TOKEN" && npm ci
