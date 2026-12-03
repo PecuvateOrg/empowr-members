@@ -7,7 +7,7 @@
   ignore = "bash ../ops/netlify-ignore.sh"
 
 [build.environment]
-  NODE_VERSION = "20"
+  NODE_VERSION = "24"
 
 # Resolved relative to `base`, i.e. src/netlify/functions. Holds the daily
 # member-booking reconciliation; its cron lives in the function's own
