@@ -9,7 +9,8 @@ const planId = "00000000-0000-4000-8000-000000000005";
 const occurrence = { id: occurrenceId, offering_id: "offering", starts_at: "2030-12-07T14:00:00Z", ends_at: "2030-12-07T15:00:00Z", status: "scheduled", offering: { title: "Example session" } };
 const subscriber = { id: bookingId, account_id: accountId, participant_id: participantId, source: "member", status: "confirmed", price_paid_pence: 0, credit_applied_pence: 0, stripe_payment_intent_id: null, participant: { name: "Example skater" } };
 let rows: Record<string, unknown>[] = [], racedRows: Record<string, unknown>[] | null = null;
-let skipBookingUpdate = false;
+let skipBookingUpdate = false, restoreFails = false;
+let alerts: Record<string, unknown>[] = [];
 let claimed = false, readFailure = false, secondReadFailure = false, authorised = true;
 let events: string[] = [], notices: Record<string, unknown>[] = [], occurrenceStatus = "scheduled";
 let creditCalls = 0, refundCalls = 0, coverCalls = 0;
@@ -28,6 +29,7 @@ const service = {
     };
     async function finish() {
       if (table === "mem_occurrences") {
+        if (update && restoreFails && update.status !== "cancelled_by_empowr") return { data: null, error: { message: "restore failed" } };
         if (update) { occurrenceStatus = String(update.status); claimed = update.status === "cancelled_by_empowr"; events.push(`date:${update.status}`); return { data: { id: occurrenceId }, error: null }; }
         return { data: { ...occurrence, status: occurrenceStatus }, error: null };
       }
@@ -54,10 +56,10 @@ mock.module("@/lib/membership", { namedExports: {
   plansForOccurrence: async () => [{ id: planId, price_pence: 4000 }],
 } });
 mock.module("@/lib/revalidate", { namedExports: { revalidateCatalogue: async () => {} } });
-mock.module("@/lib/notifications", { namedExports: { sendOccurrenceCancelledEmail: async (_to: string, data: Record<string, unknown>) => { notices.push(data); } } });
+mock.module("@/lib/notifications", { namedExports: { sendOccurrenceCancelledEmail: async (_to: string, data: Record<string, unknown>) => { notices.push(data); }, sendStaffCancellationAlert: async (data: Record<string, unknown>) => { alerts.push(data); return true; } } });
 const { cancelOccurrence } = await import("@/lib/occurrence-cancel");
 const { GET } = await import("@/app/api/admin/occurrences/[id]/cancel/route");
-function reset() { skipBookingUpdate = false; rows = []; racedRows = null; claimed = false; readFailure = false; secondReadFailure = false; authorised = true; events = []; notices = []; occurrenceStatus = "scheduled"; creditCalls = 0; refundCalls = 0; coverCalls = 0; }
+function reset() { skipBookingUpdate = false; restoreFails = false; alerts = []; rows = []; racedRows = null; claimed = false; readFailure = false; secondReadFailure = false; authorised = true; events = []; notices = []; occurrenceStatus = "scheduled"; creditCalls = 0; refundCalls = 0; coverCalls = 0; }
 const cancel = (outcome: "closure" | "credit" | "refund" = "closure") => cancelOccurrence(occurrenceId, { outcome, reason: null, sessions_in_month: 4 }, "staff");
 
 for (const [label, values] of [
@@ -157,3 +159,36 @@ test("a closure of a free gift keeps the closure outcome without credit", async 
   const response = await cancel(); const body = await response.json();
   assert.equal(body.processed, 0); assert.equal(body.failed, 1); assert.equal(notices.length, 0);
  });
+
+test("a failed booking alerts staff once with the booking ids", async () => {
+  reset(); rows = [subscriber]; skipBookingUpdate = true;
+  await cancel();
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].reason, "bookings_failed");
+  assert.deepEqual(alerts[0].bookingIds, [bookingId]);
+});
+
+test("a date that cannot be reopened after a refused closure alerts staff", async () => {
+  reset(); rows = [subscriber]; racedRows = [{ ...subscriber, source: "online", price_paid_pence: 1500 }]; restoreFails = true;
+  assert.equal((await cancel()).status, 500);
+  assert.equal(alerts.length, 1); assert.equal(alerts[0].reason, "reopen_failed");
+});
+
+test("finish cancelling: an already-cancelled date retries only open bookings without re-claiming", async () => {
+  reset(); occurrenceStatus = "cancelled_by_empowr"; claimed = true; rows = [subscriber];
+  const response = await cancel(); assert.equal(response.status, 200);
+  assert.equal((await response.json()).processed, 1);
+  assert.deepEqual(events, ["booking:cancelled"]);
+  assert.equal(alerts.length, 0);
+});
+
+test("finish cancelling refuses paid bookings for closure and never reopens the date", async () => {
+  reset(); occurrenceStatus = "cancelled_by_empowr"; claimed = true; rows = [{ ...subscriber, source: "online", price_paid_pence: 1500, stripe_payment_intent_id: "pi_fixture" }];
+  assert.equal((await cancel()).status, 409);
+  assert.deepEqual(events, []); assert.equal(occurrenceStatus, "cancelled_by_empowr");
+});
+
+test("an already-cancelled date with nothing open is still refused", async () => {
+  reset(); occurrenceStatus = "cancelled_by_empowr"; rows = [];
+  assert.equal((await cancel()).status, 409);
+});

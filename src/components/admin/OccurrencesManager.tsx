@@ -274,6 +274,17 @@ function OccurrenceRow({
               )}
             </>
           )}
+          {/* A cancelled date with places still taken: the cancellation failed
+              part-way. Running it again processes only the open bookings. */}
+          {occurrence.status === "cancelled_by_empowr" && occupied(occurrence.tally) > 0 && (
+            <button
+              type="button"
+              onClick={() => setCancelling((v) => !v)}
+              className="rounded-full px-3 py-1.5 text-sm font-bold text-red-dark underline transition-colors hover:bg-red-soft"
+            >
+              Finish cancelling
+            </button>
+          )}
         </div>
       </div>
 
