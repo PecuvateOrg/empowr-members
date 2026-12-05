@@ -24,11 +24,15 @@ import { WalkInPanel } from "@/components/admin/WalkInPanel";
 import { RollerEquipmentSummary } from "@/components/admin/RollerEquipmentSummary";
 import { SkateJamHireSummary } from "@/components/admin/SkateJamHireSummary";
 
-export function RegisterView({
+import { loadInternalBookingNotes, type CoachNotesSource, type NotesScope } from "@/lib/internal-booking-notes";
+import { InternalBookingNotes, InternalNotesUnavailable } from "@/components/admin/InternalBookingNotes";
+
+export async function RegisterView({
   register,
   backHref,
   backLabel,
   guideHref,
+  notesCoachSource,
   canTransferBookings = false,
 }: {
   register: RegisterOccurrence;
@@ -36,7 +40,10 @@ export function RegisterView({
   backLabel: string;
   guideHref: string;
   canTransferBookings?: boolean;
+  notesCoachSource?: CoachNotesSource;
 }) {
+  const scope: NotesScope = { kind: "occurrence", id: register.id, at: register.starts_at };
+  const notes = await loadInternalBookingNotes(scope, register.bookings.map((b) => b.participant?.id), notesCoachSource);
   const active = register.bookings.filter(
     (b) => b.status === "confirmed" || b.status === "attended"
   );
@@ -119,6 +126,7 @@ export function RegisterView({
       {register.isRollerCamp && <RollerEquipmentSummary bookings={register.bookings} unavailable={register.equipmentUnavailable} />}
       {register.isSkateJam && <SkateJamHireSummary bookings={register.bookings} unavailable={register.jamHireUnavailable} />}
 
+      {notes.unavailable && <InternalNotesUnavailable />}
       {register.bookings.length === 0 ? (
         <p className="rounded-xl bg-blue-pale px-4 py-3 text-sm font-semibold text-blue-dark">
           No bookings on this date yet.
@@ -151,6 +159,12 @@ export function RegisterView({
                 <RegisterBookingRow
                   key={booking.id}
                   booking={booking}
+                  internalNotes={booking.participant && (
+                    <InternalBookingNotes
+                      notes={notes.byParticipant.get(booking.participant.id) ?? []}
+                      target={notes.canEdit ? { scope, rosterId: booking.id, participantId: booking.participant.id } : undefined}
+                    />
+                  )}
                   canTransferBooking={canTransferBookings}
                 />
               ))}
