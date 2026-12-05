@@ -84,7 +84,11 @@
     "verify:sso-marker": "node --test ../ops/scripts/verify-sso-marker.ts",
     "verify:closure-cancellation": "node --experimental-test-module-mocks --import ../ops/scripts/register-booking-test.mjs --test ../ops/scripts/verify-closure-cancellation.ts",
     "verify:mcp-cancellation": "node --experimental-test-module-mocks --import ../ops/scripts/register-booking-test.mjs --test ../ops/scripts/verify-mcp-cancellation.ts",
-    "verify:subscriber-gifts": "node --test ../ops/scripts/verify-subscriber-gifts.mjs"
+    "verify:subscriber-gifts": "node --test ../ops/scripts/verify-subscriber-gifts.mjs",
+    "verify:eccp-register-access": "node --import ../ops/scripts/register-alias.mjs --test ../ops/scripts/verify-eccp-register-access.ts",
+    "verify:eccp-register-server": "node --experimental-test-module-mocks --import ../ops/scripts/register-booking-test.mjs --test ../ops/scripts/verify-eccp-register-server.ts",
+    "verify:eccp-register-sql": "node --import ../ops/scripts/register-alias.mjs --test ../ops/scripts/verify-eccp-register-sql.mjs",
+    "verify:eccp-register-routes": "node --experimental-test-module-mocks --import ../ops/scripts/register-booking-test.mjs --test ../ops/scripts/verify-eccp-register-routes.ts"
   },
   "dependencies": {
     "@aws-sdk/client-sesv2": "^3.1178.0",

@@ -90,8 +90,12 @@ const SUPABASE_STUBS = `
   create function public.rls_auto_enable() returns void language sql as $$select$$;
 `;
 
-// Infra-only migrations whose whole job is something stubbed above.
-const SKIP = new Set(["20260516080424_enable_pg_cron.sql"]);
+// Infra-only migrations whose whole job is something stubbed above, and live data
+// clean-ups that guard on rows existing (an empty database has none, so they refuse).
+const SKIP = new Set([
+  "20260516080424_enable_pg_cron.sql",
+  "20261130150000_efn_delete_manual_test_term.sql", // deletes one live test term; refuses if its rows are absent
+]);
 
 /** Some ledger files seed rows that point at a REAL venue (private bookings
  *  names The Ladywell Centre). Live, that venue was created through the admin

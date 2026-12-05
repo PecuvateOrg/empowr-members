@@ -11,7 +11,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import type Stripe from "stripe";
-import { getAuthedCheckinStaff } from "@/lib/admin";
+import { getCheckinAccess } from "@/lib/checkin-access";
 import { searchPrivateDoorCandidates } from "@/lib/admin-data";
 import { createServiceClient } from "@/lib/supabase/service";
 import { getStripe, getOrCreateStripeCustomer, HOLD_GRACE_MINUTES } from "@/lib/stripe";
@@ -32,27 +32,38 @@ import {
 type Params = { params: Promise<{ id: string }> };
 const uuid = z.string().uuid();
 
+const json = (body: unknown, init: ResponseInit = {}) => NextResponse.json(body, {
+  ...init, headers: { ...Object.fromEntries(new Headers(init.headers)), "Cache-Control": "no-store" },
+});
+
 export async function GET(request: Request, { params }: Params) {
-  const staff = await getAuthedCheckinStaff();
-  if (!staff) return NextResponse.json({ error: "Not authorised" }, { status: 401 });
   const { id } = await params;
+  const staff = await getCheckinAccess(request, { privateBookingId: id });
+  if (!staff) return json({ error: "Not authorised" }, { status: 401 });
+  // Coaches never search the member directory (see ops/eccp-register-access.md § Walk-ins).
+  if (staff.kind === "eccp-coach") return json({ results: [] });
   const query = (new URL(request.url).searchParams.get("q") ?? "").trim();
-  if (!uuid.safeParse(id).success || query.length < 2) return NextResponse.json({ results: [] });
-  return NextResponse.json({ results: await searchPrivateDoorCandidates(query, id) });
+  if (!uuid.safeParse(id).success || query.length < 2) return json({ results: [] });
+  return json({ results: await searchPrivateDoorCandidates(query, id) });
 }
 
 export async function POST(request: Request, { params }: Params) {
-  const staff = await getAuthedCheckinStaff();
-  if (!staff) return NextResponse.json({ error: "Not authorised" }, { status: 401 });
   const { id } = await params;
+  const staff = await getCheckinAccess(request, { privateBookingId: id });
+  if (!staff) return json({ error: "Not authorised" }, { status: 401 });
   if (!uuid.safeParse(id).success) {
-    return NextResponse.json({ error: "We couldn’t find that booking." }, { status: 404 });
+    return json({ error: "We couldn’t find that booking." }, { status: 404 });
   }
   const parsed = privateTopupRequestSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
+    return json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
   const input = parsed.data;
+  // A coach may add paid places only on the booking host's own account (birthday QR flow),
+  // never pick another family's skaters or charge their account.
+  if (staff.kind === "eccp-coach" && input.places.length > 0) {
+    return json({ error: "Members staff add other families' skaters. Ask the parent to use the session QR." }, { status: 403 });
+  }
   const service = createServiceClient();
 
   const { data: booking, error: bookingError } = await service
@@ -62,10 +73,10 @@ export async function POST(request: Request, { params }: Params) {
     .maybeSingle();
   if (bookingError) {
     console.error("door add booking read failed", id, bookingError);
-    return NextResponse.json({ error: "Could not add skaters — please try again." }, { status: 500 });
+    return json({ error: "Could not add skaters — please try again." }, { status: 500 });
   }
   if (!booking?.host_account_id) {
-    return NextResponse.json({ error: "We couldn’t find that booking." }, { status: 404 });
+    return json({ error: "We couldn’t find that booking." }, { status: 404 });
   }
 
   // Who pays. Birthday: the booking's host account carries it (the guest's
@@ -80,7 +91,7 @@ export async function POST(request: Request, { params }: Params) {
       .in("id", input.places.map((p) => p.participant_id));
     if (error) {
       console.error("door add participants read failed", id, error);
-      return NextResponse.json({ error: "Could not add skaters — please try again." }, { status: 500 });
+      return json({ error: "Could not add skaters — please try again." }, { status: 500 });
     }
     const found = (rows ?? []) as unknown as {
       id: string;
@@ -92,7 +103,7 @@ export async function POST(request: Request, { params }: Params) {
     }[];
     const accounts = new Set(found.map((r) => r.account_id));
     if (found.length !== input.places.length || accounts.size !== 1) {
-      return NextResponse.json(
+      return json(
         { error: "Add skaters from one family at a time — each family pays separately." },
         { status: 400 }
       );
@@ -104,19 +115,19 @@ export async function POST(request: Request, { params }: Params) {
     if (authError) console.error("door add account email lookup failed", payerAccountId, authError);
     payerEmail = authUser?.user?.email ?? null;
     if (!payerEmail) {
-      return NextResponse.json({ error: "Couldn’t check that family’s waiver — please try again." }, { status: 500 });
+      return json({ error: "Couldn’t check that family’s waiver — please try again." }, { status: 500 });
     }
     const statuses = await checkWaivers(payerEmail, found);
     const unsigned = found.filter((r) => !statuses.find((s) => s.participantId === r.id && s.signed));
     if (unsigned.length > 0) {
-      return NextResponse.json(
+      return json(
         { error: `No signed waiver for ${unsigned.map((u) => u.name).join(", ")}. They need one before they skate.` },
         { status: 409 }
       );
     }
   }
 
-  const hold = await service.rpc("mem_hold_private_topup", {
+  const hold = await service.rpc(staff.kind === "eccp-coach" ? "mem_eccp_hold_private_topup" : "mem_hold_private_topup", {
     p_booking_id: id,
     p_account_id: payerAccountId,
     p_added_places: input.added_places,
@@ -126,14 +137,14 @@ export async function POST(request: Request, { params }: Params) {
       hire_size: p.equipment === "hire" ? p.hire_size ?? null : null,
     })),
     p_source: "door",
-    p_created_by: staff.id,
+    ...(staff.kind === "eccp-coach" ? { p_coach_id: staff.id, p_grant_id: staff.grant.grantId } : { p_created_by: staff.id }),
     p_expiry_minutes: PENDING_BOOKING_EXPIRY_MINUTES,
   });
   if (hold.error) {
     const refusal = privateRpcRefusal(hold.error.message);
-    if (refusal) return NextResponse.json({ error: refusal.message }, { status: refusal.status });
+    if (refusal) return json({ error: refusal.message }, { status: refusal.status });
     console.error("door add hold failed", id, hold.error);
-    return NextResponse.json({ error: "Could not add skaters — please try again." }, { status: 500 });
+    return json({ error: "Could not add skaters — please try again." }, { status: 500 });
   }
   const topup = hold.data as PrivateTopupRow;
 
@@ -220,7 +231,7 @@ export async function POST(request: Request, { params }: Params) {
       .eq("status", "pending_payment");
     if (linkError) throw linkError;
 
-    return NextResponse.json(
+    return json(
       { checkout_url: session.url, qr_data_url: await qrDataUrl(session.url), amount_pence: topup.amount_pence },
       { status: 201 }
     );
@@ -231,6 +242,6 @@ export async function POST(request: Request, { params }: Params) {
       .update({ status: "cancelled", cancelled_at: new Date().toISOString() })
       .eq("id", topup.id)
       .eq("status", "pending_payment");
-    return NextResponse.json({ error: "Could not start the payment — please try again." }, { status: 500 });
+    return json({ error: "Could not start the payment — please try again." }, { status: 500 });
   }
 }

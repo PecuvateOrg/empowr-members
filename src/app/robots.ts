@@ -29,6 +29,7 @@ export default function robots(): MetadataRoute.Robots {
         "/book",
         "/membership",
         "/admin",
+        "/coach-register",
         "/ticket/",
       ],
     },

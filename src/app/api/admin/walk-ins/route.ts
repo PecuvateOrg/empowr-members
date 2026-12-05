@@ -18,7 +18,7 @@
 // ONE account -> age eligibility -> waiver (fail closed) -> atomic
 // capacity check -> Checkout. Nothing is charged before all four pass.
 import { NextResponse } from "next/server";
-import { getAuthedCheckinStaff } from "@/lib/admin";
+import { getCheckinAccess } from "@/lib/checkin-access";
 import { createServiceClient } from "@/lib/supabase/service";
 import { walkInSchema } from "@/lib/validation";
 import { checkWaivers, persistWaiverMatches } from "@/lib/waivers";
@@ -46,20 +46,24 @@ type OccurrenceRow = {
   };
 };
 
-export async function POST(request: Request) {
-  const staff = await getAuthedCheckinStaff();
-  if (!staff) {
-    return NextResponse.json({ error: "Not authorised" }, { status: 401 });
-  }
+const json = (body: unknown, init: ResponseInit = {}) => NextResponse.json(body, {
+  ...init, headers: { ...Object.fromEntries(new Headers(init.headers)), "Cache-Control": "no-store" },
+});
 
+export async function POST(request: Request) {
   const parsed = walkInSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json(
+    return json(
       { error: parsed.error.issues[0]?.message ?? "Invalid input" },
       { status: 400 }
     );
   }
   const { occurrence_id, participant_ids, departure_consents } = parsed.data;
+  const staff = await getCheckinAccess(request, { occurrenceId: occurrence_id });
+  // A coach grant covers one session's register, never the member directory or another
+  // member's account and card: new arrivals book through the session's door QR instead.
+  if (staff?.kind === "eccp-coach") return NextResponse.json({ error: "Walk-ins are added by Members staff. Ask the parent to book with the session QR." }, { status: 403, headers: { "Cache-Control": "no-store" } });
+  if (!staff) return json({ error: "Not authorised" }, { status: 401 });
 
   const service = createServiceClient();
 
@@ -69,7 +73,7 @@ export async function POST(request: Request) {
     .in("id", participant_ids);
   if (participantsError) {
     console.error("walk-in participants read failed", participantsError);
-    return NextResponse.json(
+    return json(
       { error: "Could not start the walk-in — please try again." },
       { status: 500 }
     );
@@ -79,7 +83,7 @@ export async function POST(request: Request) {
     "id" | "name" | "dob" | "person_id"
   > & { account_id: string })[];
   if (participants.length !== participant_ids.length) {
-    return NextResponse.json(
+    return json(
       { error: "One or more people weren't recognised." },
       { status: 400 }
     );
@@ -92,7 +96,7 @@ export async function POST(request: Request) {
   // message that wouldn't explain why.
   const accountIds = new Set(participants.map((p) => p.account_id));
   if (accountIds.size > 1) {
-    return NextResponse.json(
+    return json(
       {
         error:
           "Those people are on different accounts — add them as separate walk-ins.",
@@ -109,7 +113,7 @@ export async function POST(request: Request) {
     .maybeSingle();
   if (accountError || !accountRow) {
     console.error("walk-in account read failed", accountId, accountError);
-    return NextResponse.json(
+    return json(
       { error: "Could not find that member's account." },
       { status: 404 }
     );
@@ -124,7 +128,7 @@ export async function POST(request: Request) {
   const accountEmail = authUser?.user?.email ?? null;
   if (authError || !accountEmail) {
     console.error("walk-in account email lookup failed", accountId, authError);
-    return NextResponse.json(
+    return json(
       { error: "Could not find that member's sign-in email." },
       { status: 500 }
     );
@@ -139,14 +143,14 @@ export async function POST(request: Request) {
     .maybeSingle();
   const occurrence = occurrenceRow as unknown as OccurrenceRow | null;
   if (!occurrence) {
-    return NextResponse.json({ error: "Session not found." }, { status: 404 });
+    return json({ error: "Session not found." }, { status: 404 });
   }
 
   // Checked here as well as in the RPC so staff get the actionable message
   // ("set a door price") instead of a generic refusal. The RPC's raise is
   // the real guard — this one just explains it.
   if (occurrence.offering.walk_in_price_pence === null) {
-    return NextResponse.json(
+    return json(
       {
         error: "no_door_price",
         message:
@@ -169,7 +173,7 @@ export async function POST(request: Request) {
       )
   );
   if (ineligible.length > 0) {
-    return NextResponse.json(
+    return json(
       {
         error: "age_ineligible",
         message: `Not the right age for this session: ${ineligible
@@ -191,7 +195,7 @@ export async function POST(request: Request) {
   const unsigned = waiverStatuses.filter((s) => !s.signed);
   if (unsigned.length > 0) {
     const names = new Map(participants.map((p) => [p.id, p.name]));
-    return NextResponse.json(
+    return json(
       {
         error: "waiver_required",
         message: `No valid waiver on file for ${unsigned
@@ -225,28 +229,28 @@ export async function POST(request: Request) {
       !ineligibleForConsent.has(entry.participant_id)
   );
 
-  const { data: bookings, error: rpcError } = await service.rpc(
-    "mem_hold_bookings",
-    {
-      p_account_id: accountId,
-      p_participant_ids: participant_ids,
-      p_occurrence_id: occurrence_id,
-      p_course_run_id: null,
-      p_expiry_minutes: PENDING_BOOKING_EXPIRY_MINUTES,
-      p_walk_in: true,
-    }
-  );
+  const hold = {
+    p_account_id: accountId,
+    p_participant_ids: participant_ids,
+    p_occurrence_id: occurrence_id,
+    p_expiry_minutes: PENDING_BOOKING_EXPIRY_MINUTES,
+  };
+  const { data: bookings, error: rpcError } = await service.rpc("mem_hold_bookings", {
+    ...hold,
+    p_course_run_id: null,
+    p_walk_in: true,
+  });
 
   if (rpcError) {
     const message = rpcError.message ?? "";
     if (message.includes("mem_capacity_exceeded")) {
-      return NextResponse.json(
+      return json(
         { error: "capacity", message: "This session is full." },
         { status: 409 }
       );
     }
     if (message.includes("mem_duplicate_booking")) {
-      return NextResponse.json(
+      return json(
         {
           error: "duplicate",
           message: "They're already on the register for this session.",
@@ -255,7 +259,7 @@ export async function POST(request: Request) {
       );
     }
     if (message.includes("mem_no_walk_in_price")) {
-      return NextResponse.json(
+      return json(
         {
           error: "no_door_price",
           message:
@@ -265,7 +269,7 @@ export async function POST(request: Request) {
       );
     }
     if (message.includes("mem_not_bookable")) {
-      return NextResponse.json(
+      return json(
         {
           error: "not_bookable",
           message: "This session has finished or is no longer taking bookings.",
@@ -274,7 +278,7 @@ export async function POST(request: Request) {
       );
     }
     console.error("walk-in mem_hold_bookings failed", rpcError);
-    return NextResponse.json(
+    return json(
       { error: "Could not take the walk-in — please try again." },
       { status: 500 }
     );
@@ -357,7 +361,7 @@ export async function POST(request: Request) {
       .in("id", heldIds);
     if (linkError) throw linkError;
 
-    return NextResponse.json(
+    return json(
       {
         checkout_url: session.url,
         // Rendered here rather than in the browser so the panel needs no QR
@@ -378,7 +382,7 @@ export async function POST(request: Request) {
       .update({ status: "cancelled", cancelled_at: new Date().toISOString() })
       .in("id", heldIds)
       .eq("status", "pending_payment");
-    return NextResponse.json(
+    return json(
       { error: "Could not start the payment — please try again." },
       { status: 500 }
     );

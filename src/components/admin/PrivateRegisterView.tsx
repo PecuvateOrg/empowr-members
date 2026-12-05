@@ -1,3 +1,9 @@
+// Door view of one private booking: who is registered, whether each is
+// covered by a waiver, the safety information the session register shows,
+// hire totals, and check-in. Door staff and admins (the (checkin) layout).
+//
+// Waiver status is resolved LIVE (privateBookingWaivers): a guest's waiver
+// can lapse between registering and arriving.
 import { notFound } from "next/navigation";
 import { createServiceClient } from "@/lib/supabase/service";
 import { privateBookingWaivers } from "@/lib/private-booking-waivers";
