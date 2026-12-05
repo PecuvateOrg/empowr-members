@@ -9,8 +9,13 @@ import {
 } from "@/components/admin/ParticipantSafetyInfo";
 import type { EmergencyContactStatus } from "@/lib/register-emergency-contact";
 
+import { InternalBookingNotes } from "@/components/admin/InternalBookingNotes";
+import type { InternalBookingNote, NoteTarget } from "@/lib/internal-booking-notes";
+
 export type CheckinAttendee = {
   placeId: string;
+  notes: InternalBookingNote[];
+  noteTarget?: NoteTarget;
   name: string;
   age: number | null;
   isBirthdayPerson: boolean;
@@ -92,6 +97,7 @@ export function PrivateCheckinList({ attendees }: { attendees: CheckinAttendee[]
                   <EmergencyContactLine contact={a.emergencyContact} />
                 </div>
                 <MedicalNotesBlock notes={a.medicalNotes} />
+                <InternalBookingNotes notes={a.notes} target={a.noteTarget} />
                 {failed === a.placeId && (
                   <p role="alert" className="text-sm font-bold text-red-dark">
                     Could not update — check the connection and try again.

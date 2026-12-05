@@ -24,13 +24,14 @@ export default async function CoachRegisterPage({ searchParams }: { searchParams
       <Link href={back} className="font-bold text-blue underline">Back to My Shifts</Link>
       <form action="/api/integrations/eccp/register/signout" method="post"><button type="submit" className="min-h-11 font-bold text-blue underline">Close register access</button></form>
     </div>
-    {source.kind === "private-booking" ? <PrivateRegisterView id={source.id} allowAdminActions={false} />
-      : source.kind === "course-run" ? <FoundationRegisterView runId={source.id} date={source.date} fixedDate backHref={back} />
-        : await occurrenceView(source.id, back)}
+    {source.kind === "private-booking" ? <PrivateRegisterView id={source.id} allowAdminActions={false} notesCoachSource={source} />
+      : source.kind === "course-run" ? <FoundationRegisterView runId={source.id} date={source.date} fixedDate backHref={back} notesCoachSource={source} />
+        : await occurrenceView(source, back)}
   </div>;
 }
-async function occurrenceView(id: string, back: string) {
-  const register = await getRegister(id);
-  return register ? <RegisterView canReleaseHolds={false} register={register} backHref={back} backLabel="My Shifts" guideHref="/coach-register?guide=1" />
+// Coaches see internal notes (safeguarding, no photo or video) read-only, scoped to the grant's session.
+async function occurrenceView(source: { kind: "occurrence"; id: string }, back: string) {
+  const register = await getRegister(source.id);
+  return register ? <RegisterView canReleaseHolds={false} register={register} backHref={back} backLabel="My Shifts" guideHref="/coach-register?guide=1" notesCoachSource={source} />
     : <p role="alert" className="p-6">The register is unavailable. Return to My Shifts and try again.</p>;
 }

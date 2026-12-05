@@ -16,6 +16,7 @@ import { buildStaffBookingAlertEmail } from "@/lib/emails/staff-booking-alert";
 import { buildStaffSubscriptionAlertEmail } from "@/lib/emails/staff-subscription-alert";
 import { buildStaffStrandedHoldAlertEmail } from "@/lib/emails/staff-stranded-hold-alert";
 import { buildStaffRefundAlertEmail } from "@/lib/emails/staff-refund-alert";
+import { buildStaffCancellationAlertEmail, type StaffCancellationAlertData } from "@/lib/emails/staff-cancellation-alert";
 import {
   buildBookingCancellationEmail,
   type CancellationEmailData,
@@ -400,6 +401,20 @@ export async function sendStaffRefundAlert(
     return sent;
   } catch (err) {
     console.error("staff refund alert threw", data.reason, data.bookingId, err);
+    return false;
+  }
+}
+
+/** Staff alert for an Empowr session cancellation that did not finish. NEVER
+ *  THROWS: the admin request must still return its result. */
+export async function sendStaffCancellationAlert(data: StaffCancellationAlertData): Promise<boolean> {
+  try {
+    const { subject, html } = buildStaffCancellationAlertEmail(data);
+    const sent = await sendEmail({ to: links.staffBookingAlerts, subject, html });
+    if (!sent) console.error("CANCELLATION ALERT COULD NOT BE EMAILED - a session cancellation is unfinished with nobody told", data.reason, data.occurrenceId);
+    return sent;
+  } catch (err) {
+    console.error("staff cancellation alert threw", data.reason, data.occurrenceId, err);
     return false;
   }
 }

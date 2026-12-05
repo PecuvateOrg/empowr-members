@@ -17,11 +17,8 @@ const SSO_MESSAGES: Record<string, string> = {
   no_account: "You need a Members account first. Sign in once with the email code below, then use the Dashboard button.",
   ended: "Your 12-hour Dashboard sign-in has ended. Please sign in again.",
 };
-// Hidden until the owner has tested it and ticked the other staff (2026-11-27).
-// Until then it is reached at /api/auth/sso/start; the messages below still
-// show on the way back. Turning it on is a staff-visible change, so it ships
-// with a Dashboard What's new notice (Empowr CIC NON-NEGOTIABLES.md).
-const SSO_BUTTON_ON = false;
+// Switched on by the owner 2026-12-03 (Dashboard What's new notice shipped the same day).
+const SSO_BUTTON_ON = true;
 const isStaffPath = (path: string) =>
   path === "/admin" || path.startsWith("/admin/") || path === "/checkin" || path.startsWith("/checkin/");
 

@@ -53,7 +53,7 @@ async function cancel({ source = 'member', price = 0, covered = true, issueFails
     '@/lib/revalidate': { revalidateCatalogue: async () => {} },
     '@/lib/business-rules': { CREDIT_EXPIRY_MONTHS: 12 },
     '@/lib/format': { formatOccurrence: () => '2 November' },
-    '@/lib/notifications': { sendOccurrenceCancelledEmail: async (to, data) => emails.push(data) },
+    '@/lib/notifications': { sendOccurrenceCancelledEmail: async (to, data) => emails.push(data), sendStaffCancellationAlert: async () => true },
   });
   const response = await lib.cancelOccurrence('occurrence', { outcome: 'credit', reason: 'Venue closed', sessions_in_month: sessions }, 'admin');
   return { response, writes, calls, emails };

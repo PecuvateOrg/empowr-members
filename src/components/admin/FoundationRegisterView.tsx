@@ -9,20 +9,27 @@ import {
 import { formatDate } from "@/lib/format";
 import { RegisterBookingRow } from "@/components/admin/RegisterBookingRow";
 
+import { courseNotesScope, loadInternalBookingNotes, type CoachNotesSource } from "@/lib/internal-booking-notes";
+import { InternalBookingNotes, InternalNotesUnavailable } from "@/components/admin/InternalBookingNotes";
+
 export async function FoundationRegisterView({
   runId,
   date,
   backHref,
   fixedDate = false,
+  notesCoachSource,
 }: {
   runId: string;
   date: string;
   backHref: string;
   fixedDate?: boolean;
+  notesCoachSource?: CoachNotesSource;
 }) {
   const register = await getFoundationCheckinRegister(runId, date, fixedDate);
   if (!register) notFound();
   const { run, checkedIn } = register;
+  const scope = courseNotesScope(runId, date);
+  const notes = await loadInternalBookingNotes(scope, run.bookings.map((b) => b.participant?.id), notesCoachSource);
   const allowCheckin = canCheckInCourseDate(date);
   return (
     <main className="mx-auto max-w-4xl space-y-6 px-4 py-10 sm:px-6">
@@ -70,6 +77,7 @@ export async function FoundationRegisterView({
           Check-in opens on the session date.
         </p>
       )}
+      {notes.unavailable && <InternalNotesUnavailable />}
       {run.bookings.length === 0 ? (
         <p className="rounded-xl bg-blue-pale px-4 py-3 text-sm font-semibold text-blue-dark">
           Nobody has enrolled on this course yet.
@@ -94,6 +102,12 @@ export async function FoundationRegisterView({
                   key={`${date}:${booking.id}`}
                   booking={booking}
                   canReleaseHolds={!fixedDate}
+                  internalNotes={booking.participant && (
+                    <InternalBookingNotes
+                      notes={notes.byParticipant.get(booking.participant.id) ?? []}
+                      target={notes.canEdit ? { scope, rosterId: booking.id, participantId: booking.participant.id } : undefined}
+                    />
+                  )}
                   courseSessionDate={date}
                   courseCheckedIn={checkedIn.has(booking.id)}
                   checkinDisabled={!allowCheckin}

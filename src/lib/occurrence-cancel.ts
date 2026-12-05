@@ -1,5 +1,4 @@
 import { closureExposure, closureRefusal } from "@/lib/cancellation-closure";
-import { randomUUID } from "node:crypto";
 import { refundBooking } from "@/lib/credits";
 import { coverForOccurrence, plansForOccurrence } from "@/lib/membership";
 import { subscriberCancellationCredit } from "@/lib/subscriber-cancellation-credit";
@@ -21,7 +20,7 @@ import { revalidateCatalogue } from "@/lib/revalidate";
 import { CREDIT_EXPIRY_MONTHS } from "@/lib/business-rules";
 import { formatOccurrence } from "@/lib/format";
 import type { CancelOccurrenceInput } from "@/lib/validation";
-import { sendOccurrenceCancelledEmail } from "@/lib/notifications";
+import { sendOccurrenceCancelledEmail, sendStaffCancellationAlert } from "@/lib/notifications";
 
 type BookingRow = {
   id: string;
@@ -64,12 +63,9 @@ export async function cancelOccurrence(id: string, input: CancelOccurrenceInput,
   if (!occurrence) {
     return NextResponse.json({ error: "Occurrence not found" }, { status: 404 });
   }
-  if (occurrence.status === "cancelled_by_empowr") {
-    return NextResponse.json(
-      { error: "This session is already cancelled." },
-      { status: 409 }
-    );
-  }
+  // A cancelled date with bookings still open is a cancellation that failed
+  // part-way: running it again processes only what is left ("Finish cancelling").
+  const retry = occurrence.status === "cancelled_by_empowr";
 
   const { data: bookingRows, error: bookingsError } = await service
     .from("mem_bookings")
@@ -88,6 +84,13 @@ export async function cancelOccurrence(id: string, input: CancelOccurrenceInput,
   const bookings = (bookingRows ?? []) as unknown as BookingRow[];
   let confirmed = bookings.filter((b) => b.status === "confirmed");
   let pending = bookings.filter((b) => b.status === "pending_payment");
+  if (retry && bookings.length === 0) {
+    return NextResponse.json(
+      { error: "This session is already cancelled." },
+      { status: 409 }
+    );
+  }
+  const session = `${occurrence.offering?.title ?? "Session"}, ${formatOccurrence(occurrence.starts_at, occurrence.ends_at)}`;
 
   if (outcome === "closure") {
     const refusal = closureRefusal(closureExposure(bookings));
@@ -124,7 +127,7 @@ export async function cancelOccurrence(id: string, input: CancelOccurrenceInput,
     }
   }
 
-  const { data: claimed, error: claimError } = await service
+  const { data: claimed, error: claimError } = retry ? { data: { id }, error: null } : await service
     .from("mem_occurrences")
     .update({ status: "cancelled_by_empowr" })
     .eq("id", id)
@@ -144,11 +147,16 @@ export async function cancelOccurrence(id: string, input: CancelOccurrenceInput,
       .eq("occurrence_id", id).in("status", ["confirmed", "pending_payment"]);
     const refusal = latest.error ? "Could not recheck bookings. Please try again."
       : closureRefusal(closureExposure(latest.data ?? []));
+    if (refusal && retry) {
+      // Already cancelled before this request: nothing to reopen.
+      return NextResponse.json({ error: refusal }, { status: latest.error ? 500 : 409 });
+    }
     if (refusal) {
       const restored = await service.from("mem_occurrences").update({ status: occurrence.status })
         .eq("id", id).eq("status", "cancelled_by_empowr").select("id").maybeSingle();
       if (restored.error || !restored.data) {
         console.error("admin closure: could not restore date after safety refusal", id, restored.error);
+        await sendStaffCancellationAlert({ reason: "reopen_failed", occurrenceId: id, session, detail: refusal });
         return NextResponse.json({ error: "Cancellation stopped without changing bookings. The date could not be reopened; please check its status." }, { status: 500 });
       }
       return NextResponse.json({ error: refusal }, { status: latest.error ? 500 : 409 });
@@ -176,7 +184,7 @@ export async function cancelOccurrence(id: string, input: CancelOccurrenceInput,
   }
 
   const succeeded: { booking: BookingRow; amountPence: number; creditPence: number }[] = [];
-  let failed = 0;
+  const failedIds: string[] = [];
 
   for (const booking of confirmed) {
     const amountPence = booking.price_paid_pence ?? 0;
@@ -213,7 +221,8 @@ export async function cancelOccurrence(id: string, input: CancelOccurrenceInput,
         cardPence = result.card_pence; creditPence = result.credit_pence;
       } else {
         const { error } = await service.rpc("mem_issue_credit",{
-          p_account_id:booking.account_id,p_request_id:randomUUID(),p_staff_id:staffId,
+          // Stable request id: a retry after a lost response returns the same credit.
+          p_account_id:booking.account_id,p_request_id:booking.id,p_staff_id:staffId,
           p_booking_id:booking.id,p_amount:null,p_platform:null,p_reference:null,p_session:null,
           p_session_date:null,p_reason:reason || "Session cancelled by Empowr",p_expires_at:expiresOn,
         });
@@ -226,8 +235,11 @@ export async function cancelOccurrence(id: string, input: CancelOccurrenceInput,
         booking.id,
         err
       );
-      failed += 1;
+      failedIds.push(booking.id);
     }
+  }
+  if (failedIds.length) {
+    await sendStaffCancellationAlert({ reason: "bookings_failed", occurrenceId: id, session, outcome, failed: failedIds.length, bookingIds: failedIds });
   }
 
   // Fold same-account bookings into one notice email.
@@ -280,6 +292,6 @@ export async function cancelOccurrence(id: string, input: CancelOccurrenceInput,
     ok: true,
     releasedPending: pending.length,
     processed: succeeded.length,
-    failed,
+    failed: failedIds.length,
   });
 }

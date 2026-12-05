@@ -20,9 +20,8 @@ import { JoinQrPanel } from "@/components/admin/JoinQrPanel";
 import { membersUrl } from "@/lib/links";
 import { qrDataUrl } from "@/lib/qr";
 
-
-
-
+import { loadInternalBookingNotes, type CoachNotesSource, type NotesScope } from "@/lib/internal-booking-notes";
+import { InternalNotesUnavailable } from "@/components/admin/InternalBookingNotes";
 
 type PlaceRow = {
   id: string;
@@ -42,7 +41,15 @@ type PlaceRow = {
   } | null;
 };
 
-export async function PrivateRegisterView({ id, allowAdminActions = true }: { id: string; allowAdminActions?: boolean }) {
+export async function PrivateRegisterView({
+  id,
+  allowAdminActions = true,
+  notesCoachSource,
+}: {
+  id: string;
+  allowAdminActions?: boolean;
+  notesCoachSource?: CoachNotesSource;
+}) {
   const service = createServiceClient();
 
   const { data, error } = await service
@@ -63,12 +70,18 @@ export async function PrivateRegisterView({ id, allowAdminActions = true }: { id
   const booking = data as PrivateBookingRow & { host: { name: string } | null; places: PlaceRow[] };
   const startDate = new Date(booking.starts_at);
 
-  const signed = await privateBookingWaivers(service, booking.places);
+  const scope: NotesScope = { kind: "private-booking", id, at: booking.starts_at };
+  const [signed, notes] = await Promise.all([
+    privateBookingWaivers(service, booking.places),
+    loadInternalBookingNotes(scope, booking.places.map((place) => place.participant?.id), notesCoachSource),
+  ]);
 
   const attendees: CheckinAttendee[] = booking.places
     .filter((p) => p.participant)
     .map((p) => ({
       placeId: p.id,
+      notes: notes.byParticipant.get(p.participant!.id) ?? [],
+      noteTarget: notes.canEdit ? { scope, rosterId: p.id, participantId: p.participant!.id } : undefined,
       name: p.participant!.name,
       age: ageOn(p.participant!.dob, startDate),
       isBirthdayPerson: p.is_birthday_person,
@@ -149,6 +162,7 @@ export async function PrivateRegisterView({ id, allowAdminActions = true }: { id
 
       {joinUrl && <JoinQrPanel url={joinUrl} qrDataUrl={joinQr} />}
 
+      {notes.unavailable && <InternalNotesUnavailable />}
       <PrivateCheckinList attendees={attendees} />
 
       {reconcile && (

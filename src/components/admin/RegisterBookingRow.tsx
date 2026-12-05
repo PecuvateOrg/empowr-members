@@ -26,6 +26,7 @@
 // check-in buttons it renders are already client components; nesting them here
 // costs nothing extra.
 
+import type { ReactNode } from "react";
 import { useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import type { RegisterRow } from "@/lib/admin-data";
@@ -57,10 +58,12 @@ export function RegisterBookingRow({
   courseSessionDate,
   courseCheckedIn = false,
   checkinDisabled = false,
+  internalNotes,
   canTransferBooking = false,
   canReleaseHolds = true,
 }: {
   booking: RegisterRow;
+  internalNotes?: ReactNode;
   courseSessionDate?: string;
   courseCheckedIn?: boolean;
   checkinDisabled?: boolean;
@@ -77,6 +80,7 @@ export function RegisterBookingRow({
       <tr>
         <td className="px-4 py-3">
           <span className="block font-bold text-black">{name}</span>
+          {internalNotes}
           <span className="mt-1 flex flex-wrap items-center gap-1.5">
             {booking.age !== null && <AgeLabel age={booking.age} />}
             <SafetyFlags

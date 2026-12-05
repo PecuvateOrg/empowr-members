@@ -346,7 +346,7 @@ export type RegisterRow = {
   source: "online" | "walk_in" | "member";
   /** Only meaningful while pending_payment — when the hold lapses. */
   expires_at: string | null;
-  participant: { name: string; medical_notes: string | null } | null;
+  participant: { id: string; name: string; medical_notes: string | null } | null;
   /** How this person leaves, for THIS session — see lib/register-departure.ts.
    *  Read from Waivers' departure_consents, which every register in this app
    *  had ignored since the consent was first collected on 2026-08-10. */
@@ -560,7 +560,7 @@ export async function getRegister(
       ...(camp && b.source === "online" ? { equipment: equipment.byBooking.get(b.id) ?? null } : {}),
       ...(skateJam && b.source === "online" ? { jamHire: jamHireByBooking.get(b.id) ?? { requested: null, size: null } } : {}),
       participant: b.participant
-        ? { name: b.participant.name, medical_notes: b.participant.medical_notes }
+        ? { id: b.participant.id, name: b.participant.name, medical_notes: b.participant.medical_notes }
         : null,
       departure: b.participant
         ? resolveDeparture(
@@ -782,6 +782,7 @@ export async function getCourseRunRegister(
         : {}),
       participant: b.participant
         ? {
+            id: b.participant.id,
             name: b.participant.name,
             medical_notes: b.participant.medical_notes,
           }
@@ -1244,6 +1245,9 @@ export type BookingForCheckin = {
   courseRunId: string | null;
   offeringTitle: string;
   when: string;
+  noteParticipantId: string | null;
+  noteOccurrence: { id: string; startsAt: string } | null;
+  noteCourse: { id: string; starts_on: string | null; ends_on: string | null } | null;
   participantName: string;
   medicalNotes: string | null;
   /** The same four answers the register gives, resolved the same way. This
@@ -1346,6 +1350,9 @@ export async function getBookingForCheckin(
         : null,
     offeringTitle: offering.title,
     when,
+    noteParticipantId: row.participant?.id ?? null,
+    noteOccurrence: row.occurrence && row.occurrence_id ? { id: row.occurrence_id, startsAt: row.occurrence.starts_at } : null,
+    noteCourse: row.course_run && row.course_run_id ? { id: row.course_run_id, starts_on: row.course_run.starts_on, ends_on: row.course_run.ends_on } : null,
     participantName: row.participant?.name ?? "—",
     medicalNotes: row.participant?.medical_notes ?? null,
     waiverSigned:
