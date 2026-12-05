@@ -4,6 +4,6 @@ register("./alias-loader.mjs", import.meta.url);
 // needs the file extension before mock.module() can substitute the adapter.
 register("data:text/javascript," + encodeURIComponent(`
   export function resolve(specifier, context, next) {
-    return next(specifier === "next/server" ? "next/server.js" : specifier, context);
+    return next(["next/server", "next/headers"].includes(specifier) ? specifier + ".js" : specifier, context);
   }
 `), import.meta.url);

@@ -8,26 +8,27 @@
 // result carries its own verdict, computed from the same isAgeEligible() the
 // booking routes use.
 import { NextResponse } from "next/server";
-import { getAuthedCheckinStaff } from "@/lib/admin";
+import { getCheckinAccess } from "@/lib/checkin-access";
 import { searchWalkInCandidates } from "@/lib/admin-data";
 
-export async function GET(request: Request) {
-  const staff = await getAuthedCheckinStaff();
-  if (!staff) {
-    return NextResponse.json({ error: "Not authorised" }, { status: 401 });
-  }
+const json = (body: unknown, init: ResponseInit = {}) => NextResponse.json(body, {
+  ...init, headers: { ...Object.fromEntries(new Headers(init.headers)), "Cache-Control": "no-store" },
+});
 
+export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const query = (searchParams.get("q") ?? "").trim();
   const occurrenceId = searchParams.get("occurrence_id") ?? "";
+  const staff = await getCheckinAccess(request, { occurrenceId });
+  if (!staff) return json({ error: "Not authorised" }, { status: 401 });
 
   // Two characters minimum — a one-character search returns most of the
   // database and is never what staff meant to type.
   if (query.length < 2 || !occurrenceId) {
-    return NextResponse.json({ results: [] });
+    return json({ results: [] });
   }
 
-  return NextResponse.json({
+  return json({
     results: await searchWalkInCandidates(query, occurrenceId),
   });
 }

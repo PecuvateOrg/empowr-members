@@ -49,11 +49,12 @@ export async function listFoundationCheckinSessions(): Promise<
 export async function getFoundationCheckinRegister(
   runId: string,
   date: string,
+  scopedCourse = false,
 ) {
   const run = await getCourseRunRegister(runId, date);
   if (
     !run ||
-    run.offeringSlug !== "beginners-foundation" ||
+    (!scopedCourse && run.offeringSlug !== "beginners-foundation") ||
     !foundationSessionDates(run).includes(date)
   )
     return null;

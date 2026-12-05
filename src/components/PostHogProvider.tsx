@@ -6,7 +6,7 @@ import { useEffect } from 'react'
 
 export default function PostHogProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
-    if (window.location.hostname === 'localhost') return
+    if (window.location.hostname === 'localhost' || window.location.pathname === '/coach-register') return
 
     posthog.init('phc_mtVbW9nET3w5qybzT6PmfbJLMPYy4Yv69wjmrnhxMJSf', {
       api_host: 'https://us.i.posthog.com',
