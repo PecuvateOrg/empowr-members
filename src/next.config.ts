@@ -48,6 +48,11 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      { source: "/coach-register", headers: [
+        { key: "Cache-Control", value: "private, no-store, max-age=0" },
+        { key: "Referrer-Policy", value: "no-referrer" },
+        { key: "X-Robots-Tag", value: "noindex, nofollow" },
+      ] },
       // The service worker must never be served stale, or a fix to it waits
       // on the browser's cache. Mirrors netlify.toml so the rule moves with
       // the app to any host.

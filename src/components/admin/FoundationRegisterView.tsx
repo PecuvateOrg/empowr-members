@@ -17,13 +17,15 @@ export async function FoundationRegisterView({
   date,
   backHref,
   notesCoachSource,
+  fixedDate = false,
 }: {
   runId: string;
   date: string;
   backHref: string;
   notesCoachSource?: CoachNotesSource;
+  fixedDate?: boolean;
 }) {
-  const register = await getFoundationCheckinRegister(runId, date);
+  const register = await getFoundationCheckinRegister(runId, date, fixedDate);
   if (!register) notFound();
   const { run, checkedIn } = register;
   const scope = courseNotesScope(runId, date);
@@ -58,7 +60,7 @@ export async function FoundationRegisterView({
           enrolled
         </p>
       </div>
-      <nav aria-label="Course session dates" className="flex flex-wrap gap-2">
+      {!fixedDate && <nav aria-label="Course session dates" className="flex flex-wrap gap-2">
         {foundationSessionDates(run).map((sessionDate) => (
           <Link
             key={sessionDate}
@@ -69,7 +71,7 @@ export async function FoundationRegisterView({
             {formatDate(sessionDate)}
           </Link>
         ))}
-      </nav>
+      </nav>}
       {!allowCheckin && (
         <p className="rounded-xl bg-blue-pale px-4 py-3 text-sm font-semibold text-blue-dark">
           Check-in opens on the session date.
@@ -105,6 +107,7 @@ export async function FoundationRegisterView({
                       target={notes.canEdit ? { scope, rosterId: booking.id, participantId: booking.participant.id } : undefined}
                     />
                   )}
+                  canReleaseHolds={!fixedDate}
                   courseSessionDate={date}
                   courseCheckedIn={checkedIn.has(booking.id)}
                   checkinDisabled={!allowCheckin}

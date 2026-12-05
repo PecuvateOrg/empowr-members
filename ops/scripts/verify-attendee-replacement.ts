@@ -13,6 +13,7 @@ const candidate={id:replacement,name:'Example Skater',dob:'1990-01-01',person_id
 mock.module('server-only',{namedExports:{}});
 mock.module('next/server',{namedExports:{NextResponse:{json:(body:unknown,options?:ResponseInit)=>Response.json(body,options)}}});
 mock.module('@/lib/admin',{namedExports:{getAuthedAdmin:async()=>authorised?{id:'staff'}:null,getAuthedCheckinStaff:async()=>authorised?{id:'staff'}:null}});
+mock.module('@/lib/checkin-access',{namedExports:{getCheckinAccess:async()=>authorised?{kind:'members-user',id:'staff'}:null}});
 mock.module('@/lib/admin-data',{namedExports:{searchWalkInCandidates:async()=>[],getBookingForCheckin:async()=>{if(lookupFails) throw new Error("outage");return {waiverSigned:signed};}}});
 mock.module('@/lib/membership',{namedExports:{coverForOccurrence:async()=>[]}});
 mock.module('@/lib/waivers',{namedExports:{

@@ -34,12 +34,14 @@ export async function RegisterView({
   guideHref,
   notesCoachSource,
   canTransferBookings = false,
+  canReleaseHolds = true,
 }: {
   register: RegisterOccurrence;
   backHref: string;
   backLabel: string;
   guideHref: string;
   canTransferBookings?: boolean;
+  canReleaseHolds?: boolean;
   notesCoachSource?: CoachNotesSource;
 }) {
   const scope: NotesScope = { kind: "occurrence", id: register.id, at: register.starts_at };
@@ -165,6 +167,7 @@ export async function RegisterView({
                       target={notes.canEdit ? { scope, rosterId: booking.id, participantId: booking.participant.id } : undefined}
                     />
                   )}
+                  canReleaseHolds={canReleaseHolds}
                   canTransferBooking={canTransferBookings}
                 />
               ))}
