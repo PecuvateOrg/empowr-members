@@ -35,6 +35,7 @@ export async function RegisterView({
   notesCoachSource,
   canTransferBookings = false,
   canReleaseHolds = true,
+  allowWalkIns = true,
 }: {
   register: RegisterOccurrence;
   backHref: string;
@@ -42,6 +43,8 @@ export async function RegisterView({
   guideHref: string;
   canTransferBookings?: boolean;
   canReleaseHolds?: boolean;
+  /** Off for ECCP coaches: walk-ins search all members and charge their accounts. */
+  allowWalkIns?: boolean;
   notesCoachSource?: CoachNotesSource;
 }) {
   const scope: NotesScope = { kind: "occurrence", id: register.id, at: register.starts_at };
@@ -205,12 +208,12 @@ export async function RegisterView({
         </section>
       )}
 
-      <WalkInPanel
+      {allowWalkIns && <WalkInPanel
         occurrenceId={register.id}
         offeringTitle={register.offering?.title ?? "this session"}
         walkInPricePence={register.offering?.walk_in_price_pence ?? null}
         sessionOver={new Date(register.ends_at) <= new Date()}
-      />
+      />}
     </main>
   );
 }

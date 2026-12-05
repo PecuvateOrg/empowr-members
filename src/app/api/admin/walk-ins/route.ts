@@ -60,6 +60,9 @@ export async function POST(request: Request) {
   }
   const { occurrence_id, participant_ids, departure_consents } = parsed.data;
   const staff = await getCheckinAccess(request, { occurrenceId: occurrence_id });
+  // A coach grant covers one session's register, never the member directory or another
+  // member's account and card: new arrivals book through the session's door QR instead.
+  if (staff?.kind === "eccp-coach") return NextResponse.json({ error: "Walk-ins are added by Members staff. Ask the parent to book with the session QR." }, { status: 403, headers: { "Cache-Control": "no-store" } });
   if (!staff) return json({ error: "Not authorised" }, { status: 401 });
 
   const service = createServiceClient();
@@ -232,17 +235,11 @@ export async function POST(request: Request) {
     p_occurrence_id: occurrence_id,
     p_expiry_minutes: PENDING_BOOKING_EXPIRY_MINUTES,
   };
-  const { data: bookings, error: rpcError } = staff.kind === "eccp-coach"
-    ? await service.rpc("mem_eccp_hold_walk_in", {
-        ...hold,
-        p_coach_id: staff.id,
-        p_grant_id: staff.grant.grantId,
-      })
-    : await service.rpc("mem_hold_bookings", {
-        ...hold,
-        p_course_run_id: null,
-        p_walk_in: true,
-      });
+  const { data: bookings, error: rpcError } = await service.rpc("mem_hold_bookings", {
+    ...hold,
+    p_course_run_id: null,
+    p_walk_in: true,
+  });
 
   if (rpcError) {
     const message = rpcError.message ?? "";

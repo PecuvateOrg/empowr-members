@@ -20,6 +20,9 @@ export async function GET(request: Request) {
   const query = (searchParams.get("q") ?? "").trim();
   const occurrenceId = searchParams.get("occurrence_id") ?? "";
   const staff = await getCheckinAccess(request, { occurrenceId });
+  // A coach grant covers one session's register, never the member directory or another
+  // member's account and card: new arrivals book through the session's door QR instead.
+  if (staff?.kind === "eccp-coach") return NextResponse.json({ error: "Walk-ins are added by Members staff. Ask the parent to book with the session QR." }, { status: 403, headers: { "Cache-Control": "no-store" } });
   if (!staff) return json({ error: "Not authorised" }, { status: 401 });
 
   // Two characters minimum — a one-character search returns most of the

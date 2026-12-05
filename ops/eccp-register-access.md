@@ -45,6 +45,10 @@ Members validates on **every** register read, participant search, check-in and d
 
 Input `{ token, audience: "members-register" }`. Revoke the grant, idempotently, and return `{ ok: true }`. The Close register access action requests this and clears the local cookie. If the backend is unavailable, local closure still clears the cookie; remote revocation must be verified before release. Assignment revocation must make subsequent validations fail independently of this logout call.
 
+## Walk-ins (decided 2026-12-05)
+
+Coaches cannot add walk-ins. The walk-in panel searches every member's name and date of birth and charges the chosen member's account, which is wider than one session's register. On the coach register the panel is hidden, and `participants/search` and `walk-ins` refuse a coach grant with 403. New arrivals book through the session's door QR, or Members staff add them. `mem_eccp_hold_walk_in` stays in the database unused.
+
 ## Reuse and attribution
 
 - Private check-in page content is factored into `PrivateRegisterView`, used by the existing door route and coach route. Admin-only guest reconciliation is disabled in the coach view.

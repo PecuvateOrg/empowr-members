@@ -32,6 +32,6 @@ export default async function CoachRegisterPage({ searchParams }: { searchParams
 // Coaches see internal notes (safeguarding, no photo or video) read-only, scoped to the grant's session.
 async function occurrenceView(source: { kind: "occurrence"; id: string }, back: string) {
   const register = await getRegister(source.id);
-  return register ? <RegisterView canReleaseHolds={false} register={register} backHref={back} backLabel="My Shifts" guideHref="/coach-register?guide=1" notesCoachSource={source} />
+  return register ? <RegisterView canReleaseHolds={false} allowWalkIns={false} register={register} backHref={back} backLabel="My Shifts" guideHref="/coach-register?guide=1" notesCoachSource={source} />
     : <p role="alert" className="p-6">The register is unavailable. Return to My Shifts and try again.</p>;
 }
