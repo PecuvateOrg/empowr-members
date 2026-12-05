@@ -1,3 +1,4 @@
+import { eccpRpcStatus } from "@/lib/eccp-rpc-status";
 // POST /api/admin/bookings/[id]/checkin — staff marks a booking attended
 // after visually confirming it on the /checkin/[id] lookup page
 // (reached by scanning the ticket QR). Deliberately a separate, explicit
@@ -41,7 +42,7 @@ export async function POST(request: Request, { params }: Params) {
         p_source_kind: staff.grant.source.kind, p_source_id: staff.grant.source.id, p_session_date: null,
         p_target_id: id, p_coach_id: staff.id, p_grant_id: staff.grant.grantId, p_checked_in: true,
       });
-      if (error) return json({ error: "Could not check in this booking." }, { status: 409 });
+      if (error) return json({ error: "Could not check in this booking." }, { status: eccpRpcStatus(error, "booking") });
       return json({ ok: true, rowFlipped: Boolean(data) });
     }
     const { data, error } = await service

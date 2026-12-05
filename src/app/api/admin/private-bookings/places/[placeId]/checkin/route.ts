@@ -1,3 +1,4 @@
+import { eccpRpcStatus } from "@/lib/eccp-rpc-status";
 // POST /api/admin/private-bookings/places/[placeId]/checkin — check a covered
 // attendee in, or undo an accidental check-in. { checked_in: boolean }
 //
@@ -38,7 +39,7 @@ export async function POST(
       p_source_kind: staff.grant.source.kind, p_source_id: staff.grant.source.id, p_session_date: null,
       p_target_id: placeId, p_coach_id: staff.id, p_grant_id: staff.grant.grantId, p_checked_in: body.checked_in,
     });
-    if (error) return json({ error: "Could not update check-in." }, { status: 409 });
+    if (error) return json({ error: "Could not update check-in." }, { status: eccpRpcStatus(error, "private place") });
     return json({ place: { id: placeId, checked_in_at: body.checked_in ? data : null } });
   }
 
