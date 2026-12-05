@@ -47,7 +47,7 @@ Input `{ token, audience: "members-register" }`. Revoke the grant, idempotently,
 
 ## Walk-ins (decided 2026-12-05)
 
-Coaches cannot add walk-ins. The walk-in panel searches every member's name and date of birth and charges the chosen member's account, which is wider than one session's register. On the coach register the panel is hidden, and `participants/search` and `walk-ins` refuse a coach grant with 403. New arrivals book through the session's door QR, or Members staff add them. `mem_eccp_hold_walk_in` stays in the database unused.
+Coaches cannot add walk-ins. The walk-in panel searches every member's name and date of birth and charges the chosen member's account, which is wider than one session's register. On the coach register the panel is hidden, and `participants/search` and `walk-ins` refuse a coach grant with 403. New arrivals book through the session's door QR, or Members staff add them. On private bookings, the door search returns nothing for a coach, and a coach may add paid places only on the host's own account (the birthday QR flow), never another family's skaters. `mem_eccp_hold_walk_in` stays in the database unused.
 
 ## Reuse and attribution
 

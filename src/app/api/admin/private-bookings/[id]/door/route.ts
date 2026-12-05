@@ -40,6 +40,8 @@ export async function GET(request: Request, { params }: Params) {
   const { id } = await params;
   const staff = await getCheckinAccess(request, { privateBookingId: id });
   if (!staff) return json({ error: "Not authorised" }, { status: 401 });
+  // Coaches never search the member directory (see ops/eccp-register-access.md § Walk-ins).
+  if (staff.kind === "eccp-coach") return json({ results: [] });
   const query = (new URL(request.url).searchParams.get("q") ?? "").trim();
   if (!uuid.safeParse(id).success || query.length < 2) return json({ results: [] });
   return json({ results: await searchPrivateDoorCandidates(query, id) });
@@ -57,6 +59,11 @@ export async function POST(request: Request, { params }: Params) {
     return json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
   const input = parsed.data;
+  // A coach may add paid places only on the booking host's own account (birthday QR flow),
+  // never pick another family's skaters or charge their account.
+  if (staff.kind === "eccp-coach" && input.places.length > 0) {
+    return json({ error: "Members staff add other families' skaters. Ask the parent to use the session QR." }, { status: 403 });
+  }
   const service = createServiceClient();
 
   const { data: booking, error: bookingError } = await service

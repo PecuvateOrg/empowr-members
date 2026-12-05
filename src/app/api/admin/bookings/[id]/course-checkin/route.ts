@@ -55,7 +55,8 @@ export async function POST(
     })
     : await createServiceClient().rpc("mem_check_in_course_booking", { p_booking_id: id, p_session_date: date, p_checked_in_by: staff.id });
   if (error) {
-    const invalid = error.message.includes("mem_course_checkin_invalid");
+    const invalid = ["mem_course_checkin_invalid", "mem_eccp_target_mismatch", "mem_eccp_source_unavailable", "mem_eccp_invalid"]
+      .some((code) => error.message.includes(code));
     console.error("course check-in failed", id, error.code);
     return json(
       {
