@@ -226,17 +226,23 @@ export async function POST(request: Request) {
       !ineligibleForConsent.has(entry.participant_id)
   );
 
-  const { data: bookings, error: rpcError } = await service.rpc(
-    "mem_hold_bookings",
-    {
-      p_account_id: accountId,
-      p_participant_ids: participant_ids,
-      p_occurrence_id: occurrence_id,
-      p_course_run_id: null,
-      p_expiry_minutes: PENDING_BOOKING_EXPIRY_MINUTES,
-      p_walk_in: true,
-    }
-  );
+  const hold = {
+    p_account_id: accountId,
+    p_participant_ids: participant_ids,
+    p_occurrence_id: occurrence_id,
+    p_expiry_minutes: PENDING_BOOKING_EXPIRY_MINUTES,
+  };
+  const { data: bookings, error: rpcError } = staff.kind === "eccp-coach"
+    ? await service.rpc("mem_eccp_hold_walk_in", {
+        ...hold,
+        p_coach_id: staff.id,
+        p_grant_id: staff.grant.grantId,
+      })
+    : await service.rpc("mem_hold_bookings", {
+        ...hold,
+        p_course_run_id: null,
+        p_walk_in: true,
+      });
 
   if (rpcError) {
     const message = rpcError.message ?? "";

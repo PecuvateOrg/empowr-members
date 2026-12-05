@@ -25,6 +25,16 @@ async function fixture() {
       if $3>80 then raise exception 'capacity'; end if;
       insert into mem_private_booking_topups(id,created_by_user_id,source) values('${id(80)}',$6,$5) returning * into r; return r;
     end $$;
+    create function mem_hold_bookings(
+      p_account_id uuid, p_participant_ids uuid[], p_occurrence_id uuid,
+      p_course_run_id uuid, p_expiry_minutes integer, p_walk_in boolean
+    ) returns setof mem_bookings language plpgsql as $$ begin
+      if not p_walk_in or p_course_run_id is not null then raise exception 'wrong booking flow'; end if;
+      if cardinality(p_participant_ids) > 2 then raise exception 'mem_capacity_exceeded'; end if;
+      return query insert into mem_bookings
+        select participant, 'pending_payment', p_occurrence_id, null::uuid
+        from unnest(p_participant_ids) as participant returning *;
+    end $$;
     insert into mem_offerings values('${id(1)}','per_run');
     insert into mem_occurrences values('${id(2)}','scheduled'),('${id(3)}','scheduled');
     insert into mem_bookings values('${id(4)}','confirmed','${id(2)}',null),('${id(5)}','confirmed','${id(3)}',null);
@@ -82,5 +92,34 @@ test("door addition delegates to the existing hold function and atomically attri
     assert.equal(await scalar(db, "select count(*)::int from mem_eccp_register_audit"), 1);
     await db.exec("set role authenticated");
     await assert.rejects(record(db, "occurrence", 2, 4), /permission denied/);
+  } finally { await db.close(); }
+});
+
+test("coach walk-in uses the existing door hold and attributes each held booking atomically", async () => {
+  const db = await fixture();
+  try {
+    const hold = (participants, coach = id(90)) => db.query(
+      "select id from mem_eccp_hold_walk_in($1,$2,$3,30,$4,$5)",
+      [id(20), participants.map(id), id(2), coach, id(91)],
+    );
+    await assert.rejects(hold([21], null), /eccp_invalid_actor_or_source/);
+    await assert.rejects(hold([21, 22, 23]), /mem_capacity_exceeded/);
+    assert.equal(await scalar(db, "select count(*)::int from mem_eccp_register_audit"), 0);
+    await db.exec("alter table mem_eccp_register_audit add constraint reject_walk_in check (operation <> 'walk_in')");
+    await assert.rejects(hold([21, 22]), /check constraint/);
+    assert.equal(await scalar(db, "select count(*)::int from mem_bookings where status='pending_payment'"), 0);
+    await db.exec("alter table mem_eccp_register_audit drop constraint reject_walk_in");
+    assert.deepEqual((await hold([21, 22])).rows, [{ id: id(21) }, { id: id(22) }]);
+    assert.deepEqual((await db.query(
+      "select coach_id,grant_id,source_key,target_id,operation from mem_eccp_register_audit order by target_id",
+    )).rows, [21, 22].map(target => ({
+      coach_id: id(90),
+      grant_id: id(91),
+      source_key: "occurrence:" + id(2),
+      target_id: id(target),
+      operation: "walk_in",
+    })));
+    await db.exec("set role authenticated");
+    await assert.rejects(hold([23]), /permission denied/);
   } finally { await db.close(); }
 });

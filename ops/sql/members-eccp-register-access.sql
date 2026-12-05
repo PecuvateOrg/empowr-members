@@ -17,7 +17,7 @@ create table public.mem_eccp_register_audit (
   grant_id uuid not null,
   source_key text not null,
   target_id uuid not null,
-  operation text not null check (operation in ('checkin', 'undo_private_checkin', 'door_topup')),
+  operation text not null check (operation in ('checkin', 'undo_private_checkin', 'door_topup', 'walk_in')),
   created_at timestamptz not null default now()
 );
 alter table public.mem_eccp_register_audit enable row level security;
@@ -142,3 +142,32 @@ end;
 $$;
 revoke execute on function public.mem_eccp_hold_private_topup(uuid, uuid, integer, jsonb, text, uuid, uuid, integer) from public, anon, authenticated;
 grant execute on function public.mem_eccp_hold_private_topup(uuid, uuid, integer, jsonb, text, uuid, uuid, integer) to service_role;
+
+-- Delegate pricing, eligibility for door sales and capacity to the existing hold.
+-- Audit each held booking in the same transaction as its creation.
+create function public.mem_eccp_hold_walk_in(
+  p_account_id uuid, p_participant_ids uuid[], p_occurrence_id uuid,
+  p_expiry_minutes integer, p_coach_id uuid, p_grant_id uuid
+) returns setof public.mem_bookings
+language plpgsql set search_path to public as $$
+declare held public.mem_bookings;
+begin
+  if p_coach_id is null or p_grant_id is null or p_occurrence_id is null then
+    raise exception 'eccp_invalid_actor_or_source';
+  end if;
+
+  for held in
+    select * from public.mem_hold_bookings(
+      p_account_id => p_account_id, p_participant_ids => p_participant_ids,
+      p_occurrence_id => p_occurrence_id, p_course_run_id => null,
+      p_expiry_minutes => p_expiry_minutes, p_walk_in => true
+    )
+  loop
+    insert into public.mem_eccp_register_audit (coach_id, grant_id, source_key, target_id, operation)
+      values (p_coach_id, p_grant_id, 'occurrence:' || p_occurrence_id::text, held.id, 'walk_in');
+    return next held;
+  end loop;
+end;
+$$;
+revoke execute on function public.mem_eccp_hold_walk_in(uuid, uuid[], uuid, integer, uuid, uuid) from public, anon, authenticated;
+grant execute on function public.mem_eccp_hold_walk_in(uuid, uuid[], uuid, integer, uuid, uuid) to service_role;
