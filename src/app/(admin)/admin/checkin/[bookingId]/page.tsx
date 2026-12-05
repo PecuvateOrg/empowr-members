@@ -13,17 +13,38 @@ import { getBookingForCheckin } from "@/lib/admin-data";
 import { BOOKING_STATUS_LABELS } from "@/lib/booking-status-labels";
 import { MarkAttendedButton } from "@/components/admin/MarkAttendedButton";
 
+import { foundationSessionDates } from "@/lib/course-attendance";
+import { londonToday } from "@/lib/catalogue-filters";
+import { courseNotesScope, loadInternalBookingNotes, type NotesScope } from "@/lib/internal-booking-notes";
+import { CourseMeetingLinks } from "@/components/admin/CourseMeetingLinks";
+import { InternalBookingNotes, InternalNotesUnavailable } from "@/components/admin/InternalBookingNotes";
+
 export const metadata: Metadata = { title: "Check in — Members Admin" };
 export const dynamic = "force-dynamic";
 
 export default async function CheckinPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ bookingId: string }>;
+  searchParams: Promise<{ date?: string }>;
 }) {
   const { bookingId } = await params;
   const booking = await getBookingForCheckin(bookingId);
   if (!booking) notFound();
+
+  const dates = booking.noteCourse ? foundationSessionDates(booking.noteCourse) : [];
+  const { date } = await searchParams;
+  if (booking.noteCourse && date && !dates.includes(date)) notFound();
+  const meeting = date ?? dates.find((day) => day >= londonToday()) ?? dates.at(-1);
+  let scope: NotesScope | undefined;
+  if (booking.noteOccurrence) {
+    scope = { kind: "occurrence", id: booking.noteOccurrence.id, at: booking.noteOccurrence.startsAt };
+  } else if (booking.noteCourse && meeting) {
+    scope = courseNotesScope(booking.noteCourse.id, meeting);
+  }
+  const participantId = booking.noteParticipantId;
+  const internal = scope && participantId ? await loadInternalBookingNotes(scope, [participantId]) : null;
 
   return (
     <main className="mx-auto max-w-md px-4 py-10 sm:px-6">
@@ -55,6 +76,18 @@ export default async function CheckinPage({
         <p className="mt-4 text-sm font-bold text-mid">
           Status: {BOOKING_STATUS_LABELS[booking.status]}
         </p>
+
+        {scope && participantId && internal && (
+          <div className="mt-4 space-y-2">
+            {booking.noteCourse && meeting && <CourseMeetingLinks dates={dates} selected={meeting} />}
+            {internal.unavailable && <InternalNotesUnavailable />}
+            <InternalBookingNotes
+              key={scope.at}
+              notes={internal.byParticipant.get(participantId) ?? []}
+              target={internal.canEdit ? { scope, rosterId: booking.id, participantId } : undefined}
+            />
+          </div>
+        )}
 
         <div className="mt-5 border-t border-line pt-5">
           {!booking.waiverSigned ? (

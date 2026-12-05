@@ -17,6 +17,9 @@ import {
   AgeLabel,
 } from "@/components/admin/ParticipantSafetyInfo";
 
+import { loadInternalBookingNotes } from "@/lib/internal-booking-notes";
+import { InternalBookingNotes, InternalNotesUnavailable } from "@/components/admin/InternalBookingNotes";
+
 export const metadata: Metadata = { title: "Check in — Door Check-in" };
 export const dynamic = "force-dynamic";
 
@@ -28,6 +31,14 @@ export default async function CheckinPage({
   const { bookingId } = await params;
   const booking = await getBookingForCheckin(bookingId);
   if (!booking) notFound();
+
+  const { noteOccurrence, noteParticipantId } = booking;
+  const notes = noteOccurrence && noteParticipantId
+    ? await loadInternalBookingNotes(
+        { kind: "occurrence", id: noteOccurrence.id, at: noteOccurrence.startsAt },
+        [noteParticipantId],
+      )
+    : null;
 
   return (
     <main className="mx-auto max-w-md px-4 py-10 sm:px-6">
@@ -59,6 +70,9 @@ export default async function CheckinPage({
             {booking.medicalNotes}
           </p>
         )}
+
+        {notes?.unavailable && <InternalNotesUnavailable />}
+        {notes && noteParticipantId && <InternalBookingNotes notes={notes.byParticipant.get(noteParticipantId) ?? []} />}
 
         {/* The same answers the register gives. This screen is reached by
             scanning a ticket and, for some staff, is the only thing they look
