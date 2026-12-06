@@ -26,6 +26,7 @@ import {
   formatPrice,
 } from "@/lib/format";
 import { SuggestedProducts } from "@/components/catalogue/SuggestedProducts";
+import { FormattedDescription, descriptionPlainText } from "@/components/catalogue/FormattedDescription";
 import { PolicyNotice } from "@/components/catalogue/PolicyNotice";
 import {
   OccurrenceDates,
@@ -112,7 +113,7 @@ export async function generateMetadata({
   if (!offering) return { title: "Session not found — Empowr Members" };
   return {
     title: `${offering.title} — Empowr Members`,
-    description: offering.description ?? undefined,
+    description: descriptionPlainText(offering.description) || undefined,
   };
 }
 
@@ -235,9 +236,9 @@ export default async function OfferingPage({
         {offering.title}
       </h1>
       {offering.description && (
-        <p className="mt-2 max-w-2xl leading-relaxed text-mid">
-          {offering.description}
-        </p>
+        <div className="mt-2 max-w-2xl leading-relaxed text-mid">
+          <FormattedDescription text={offering.description} />
+        </div>
       )}
 
       <div className="mt-8 grid min-w-0 grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_280px]">
