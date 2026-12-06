@@ -149,7 +149,7 @@ export function OfferingForm({
           <button type="button" className="rounded-full border border-line px-3 py-1.5 text-sm font-bold hover:bg-blue-pale"
             onClick={() => {
               const value = getValues("description") ?? "";
-              setValue("description", value.trimEnd() + "\\n\\n", { shouldDirty: true, shouldValidate: true });
+              setValue("description", value.trimEnd() + "\n\n", { shouldDirty: true, shouldValidate: true });
             }}>New paragraph</button>
         </div>
         <Textarea
