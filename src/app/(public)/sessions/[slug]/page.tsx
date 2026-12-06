@@ -49,15 +49,6 @@ import { recentBookingCounts } from "@/lib/recent-bookings";
 
 export const revalidate = 300;
 
-// Keep the public Beginners Foundation messaging aligned with the January
-// intake while the offering's stored description is updated by admin.
-const foundationDescription =
-  "New to skating or looking to improve? Beginners Foundation Part 1 welcomes absolute beginners and improvers. Coaches work in mini groups with exercises tailored to your level, focusing on balance, weight shifting, bubbles, stops, manuals and crossovers. Part 1 means fundamentals, not necessarily easy: repeating the course, even after Part 2, gives you more time to practise and build stronger foundations.";
-
-const foundationLabel = (label: string) =>
-  label.replace(/\bLevel ([12])\b/gi, "Part $1");
-
-
 /** Unknown and inactive slugs must 404, and only this makes them.
  *
  *  With dynamicParams left at its default of true, an unknown slug was
@@ -121,7 +112,7 @@ export async function generateMetadata({
   if (!offering) return { title: "Session not found — Empowr Members" };
   return {
     title: `${offering.title} — Empowr Members`,
-    description: slug === "beginners-foundation" ? foundationDescription : offering.description ?? undefined,
+    description: offering.description ?? undefined,
   };
 }
 
@@ -243,9 +234,9 @@ export default async function OfferingPage({
       <h1 className="mt-3 text-3xl font-black tracking-tight text-black">
         {offering.title}
       </h1>
-      {(offering.slug === "beginners-foundation" || offering.description) && (
+      {offering.description && (
         <p className="mt-2 max-w-2xl leading-relaxed text-mid">
-          {offering.slug === "beginners-foundation" ? foundationDescription : offering.description}
+          {offering.description}
         </p>
       )}
 
@@ -416,7 +407,7 @@ function CourseRunList({
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0 sm:flex-1">
                 <h2 className="text-xl font-extrabold text-black">
-                  {offering.slug === "beginners-foundation" ? foundationLabel(run.label) : run.label}
+                  {run.label}
                 </h2>
                 {run.starts_on && run.ends_on && (
                   <p className="text-sm font-semibold text-mid">
