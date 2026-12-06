@@ -22,13 +22,25 @@ import {
   type OfferingType,
 } from "@/lib/offering-types";
 import { filterOfferings, parseAge } from "@/lib/catalogue-filters";
-import { OfferingCard } from "@/components/catalogue/OfferingCard";
+import { CatalogueCard, OfferingCard } from "@/components/catalogue/OfferingCard";
 
-function isOfferingType(value: string | null): value is OfferingType {
-  return value !== null && (OFFERING_TYPES as readonly string[]).includes(value);
+const PRIVATE_BOOKINGS = "private";
+const PRIVATE_BOOKING_CARDS = [
+  { href: "/private-bookings?type=one", title: "Private 1-to-1 Coaching" },
+  { href: "/private-bookings?type=group", title: "Private Group Booking" },
+  { href: "/private-bookings?type=party", title: "Private Birthday Party Booking" },
+];
+
+type CatalogueFilter = OfferingType | typeof PRIVATE_BOOKINGS;
+
+function isCatalogueFilter(value: string | null): value is CatalogueFilter {
+  return (
+    value === PRIVATE_BOOKINGS ||
+    (value !== null && (OFFERING_TYPES as readonly string[]).includes(value))
+  );
 }
 
-function buildUrl(type: OfferingType | undefined, age: string) {
+function buildUrl(type: CatalogueFilter | undefined, age: string) {
   const params = new URLSearchParams();
   if (type) params.set("type", type);
   if (age) params.set("age", age);
@@ -52,13 +64,13 @@ export function SessionsCatalogue({
   // prerenders, and the URL is read after mount instead. The only cost
   // is that a deep link like ?type=lesson paints the whole list for one
   // frame before narrowing it.
-  const [type, setType] = useState<OfferingType | undefined>(undefined);
+  const [type, setType] = useState<CatalogueFilter | undefined>(undefined);
   const [ageInput, setAgeInput] = useState("");
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const rawType = params.get("type");
-    if (isOfferingType(rawType)) setType(rawType);
+    if (isCatalogueFilter(rawType)) setType(rawType);
     const rawAge = params.get("age");
     if (rawAge) setAgeInput(rawAge);
   }, []);
@@ -66,15 +78,18 @@ export function SessionsCatalogue({
   const age = parseAge(ageInput);
 
   const visible = useMemo(
-    () => filterOfferings(offerings, { type, age }),
+    () => type === PRIVATE_BOOKINGS ? [] : filterOfferings(offerings, { type, age }),
     [offerings, type, age]
   );
 
-  function syncUrl(nextType: OfferingType | undefined, nextAge: string) {
+  const showPrivate = type === undefined || type === PRIVATE_BOOKINGS;
+  const resultCount = visible.length + (showPrivate ? PRIVATE_BOOKING_CARDS.length : 0);
+
+  function syncUrl(nextType: CatalogueFilter | undefined, nextAge: string) {
     window.history.replaceState(null, "", buildUrl(nextType, nextAge));
   }
 
-  function chooseType(next: OfferingType | undefined) {
+  function chooseType(next: CatalogueFilter | undefined) {
     setType(next);
     syncUrl(next, ageInput);
   }
@@ -115,6 +130,12 @@ export function SessionsCatalogue({
             onClick={() => chooseType(value)}
           />
         ))}
+
+        <FilterChip
+          label="Private Bookings"
+          active={type === PRIVATE_BOOKINGS}
+          onClick={() => chooseType(PRIVATE_BOOKINGS)}
+        />
 
         <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
           <label htmlFor="age-filter" className="text-sm font-bold text-mid">
@@ -170,13 +191,13 @@ export function SessionsCatalogue({
       {/* Announce result changes: filtering no longer reloads the page, so
           a screen reader would otherwise get no signal that the list moved. */}
       <p aria-live="polite" className="sr-only">
-        {visible.length} session{visible.length === 1 ? "" : "s"} shown
+        {resultCount} result{resultCount === 1 ? "" : "s"} shown
       </p>
 
       {/* Both branches below start at mt-8. The empty state used mt-10, so
           filtering down to no results nudged the page by an extra 8px on top
           of swapping the content. */}
-      {visible.length === 0 ? (
+      {resultCount === 0 ? (
         <p className="mt-8 rounded-2xl bg-card p-8 text-center font-semibold text-mid shadow-sm">
           {filtersActive
             ? "No sessions match those filters — try widening them."
@@ -186,6 +207,15 @@ export function SessionsCatalogue({
         <div className="mt-8 grid gap-5 sm:grid-cols-2">
           {visible.map((offering) => (
             <OfferingCard key={offering.id} offering={offering} />
+          ))}
+          {showPrivate && PRIVATE_BOOKING_CARDS.map(({ href, title }) => (
+            <CatalogueCard
+              key={href}
+              href={href}
+              label="Private booking"
+              title={title}
+              price="View availability and pricing"
+            />
           ))}
         </div>
       )}
