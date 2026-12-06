@@ -22,7 +22,7 @@ export const Input = forwardRef<HTMLInputElement, ComponentProps<"input">>(
     return (
       <input
         ref={ref}
-        className={`w-full rounded-xl border border-line bg-card px-4 py-2.5 text-black placeholder:text-muted focus:border-blue focus:outline-none focus:ring-2 focus:ring-blue-soft disabled:opacity-60 ${className}`}
+        className={`block w-full min-w-0 max-w-full rounded-xl border border-line bg-card px-4 py-2.5 text-black placeholder:text-muted focus:border-blue focus:outline-none focus:ring-2 focus:ring-blue-soft disabled:opacity-60 ${className}`}
         {...props}
       />
     );
