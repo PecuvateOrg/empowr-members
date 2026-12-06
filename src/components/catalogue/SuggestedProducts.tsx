@@ -12,13 +12,7 @@ export function SuggestedProducts() {
               <a key={product.href} href={product.href} className="group w-64 max-w-full shrink-0 snap-start rounded-2xl border border-line bg-card overflow-hidden no-underline flex flex-col focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-dark hover:border-blue-dark transition-colors">
                 <div className="h-40 bg-white p-4">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {product.image ? (
-                    <img src={product.image} alt={product.name} width={600} height={450} loading="lazy" className="w-full h-full object-contain" />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center rounded-xl bg-slate-50 text-6xl" role="img" aria-label={product.name}>
-                      {"icon" in product ? product.icon : ""}
-                    </div>
-                  )}
+                  <img src={product.image} alt={product.name} width={600} height={450} loading="lazy" className="w-full h-full object-contain" />
                 </div>
                 <div className="p-5 flex flex-col flex-1">
                   <p className="text-sm font-extrabold text-blue-dark mb-2">{product.label}</p>
@@ -29,7 +23,7 @@ export function SuggestedProducts() {
               </a>
             ))}
           </div>
-          <p className="text-sm text-mid mt-4">Check the shop for product details, sizes, prices and availability. New essentials link to the shop search until individual product listings are confirmed.</p>
+          <p className="text-sm text-mid mt-4">Current sizes, colours, prices and availability are shown on each product page.</p>
         </section>
 
   );
