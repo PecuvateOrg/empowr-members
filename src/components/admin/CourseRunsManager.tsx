@@ -106,8 +106,8 @@ export function CourseRunsManager({
             >
               <div>
                 <p className="font-extrabold text-black">{run.label}</p>
-                <p className={`mt-1 text-xs font-bold ${run.public_visible ? "text-blue-dark" : "text-muted"}`}>
-                  {run.public_visible ? "Publicly visible" : "Hidden from public listings"}
+                <p className={`mt-1 text-xs font-bold ${run.public_visible !== false ? "text-blue-dark" : "text-muted"}`}>
+                  {run.public_visible !== false ? "Publicly visible" : "Hidden from public listings"}
                 </p>
                 <p className="mt-0.5 text-sm font-semibold text-mid">
                   {run.starts_on && run.ends_on
