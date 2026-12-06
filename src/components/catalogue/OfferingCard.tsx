@@ -7,6 +7,7 @@ import { MapPin } from "lucide-react";
 import type { CatalogueListingOffering } from "@/lib/catalogue";
 import { TYPE_LABELS_SINGULAR } from "@/lib/offering-types";
 import { formatAgeRange, formatPrice } from "@/lib/format";
+import { descriptionPlainText } from "@/components/catalogue/FormattedDescription";
 
 export function OfferingCard({ offering }: { offering: CatalogueListingOffering }) {
   return (
@@ -27,7 +28,7 @@ export function OfferingCard({ offering }: { offering: CatalogueListingOffering 
       </h2>
       {offering.description && (
         <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-mid">
-          {offering.description}
+          {descriptionPlainText(offering.description)}
         </p>
       )}
       <div className="mt-auto flex items-center justify-between gap-3 pt-4">
