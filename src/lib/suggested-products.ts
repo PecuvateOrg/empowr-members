@@ -44,18 +44,11 @@ export const suggestedProducts = [
     description: "For skaters looking to swap toe stops for jam plugs — check fit and compatibility before buying.",
   },
   {
-    name: "Rio Roller Triple Pad Set",
-    href: "https://s1wadc-5h.myshopify.com/products/rio-roller-triple-pad-set",
-    image: "https://cdn.shopify.com/s/files/1/0902/8966/8481/files/RIO600_20Rio_20Roller_20Triple_20Pad_20Set_20Rose_20Main.jpg?v=1794683204",
-    label: "Stay protected",
-    description: "Look for knee pads, elbow pads and wrist guards to help protect you as you learn.",
-  },
-  {
-    name: "Rio Roller Script Helmet",
-    href: "https://s1wadc-5h.myshopify.com/products/rio-roller-script-helmet",
-    image: "https://cdn.shopify.com/s/files/1/0902/8966/8481/files/RIO159_20Rio_20Roller_20Script_20Helmet_20Teal_20Main.jpg?v=1794683117",
-    label: "Safety essentials",
-    description: "A properly fitted helmet is a sensible addition to your skating kit.",
+    name: "Rookie Jam Plug Rubber Jam Plug (Pack of 2)",
+    href: "https://s1wadc-5h.myshopify.com/products/rookie-jam-plug-rubber-jam-plug-pack-of-2",
+    image: "https://cdn.shopify.com/s/files/1/0902/8966/8481/files/Screenshot2026-11-06235953.png?v=1794009669",
+    label: "Skate accessories",
+    description: "Rookie rubber jam plugs for replacing compatible toe stops — check your skate plate fit before buying.",
   },
 ] as const;
 
