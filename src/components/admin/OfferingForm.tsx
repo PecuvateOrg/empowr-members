@@ -85,10 +85,10 @@ export function OfferingForm({
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
+    <form onSubmit={handleSubmit(onSubmit)} className="min-w-0 max-w-full space-y-5" noValidate>
       {serverError && <FormNotice tone="error">{serverError}</FormNotice>}
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <Label htmlFor="offering-title">Title</Label>
           <Input id="offering-title" className="mt-1" {...register("title")} />
@@ -130,7 +130,7 @@ export function OfferingForm({
         </div>
       </div>
 
-      <div>
+      <div className="min-w-0 max-w-full">
         <Label htmlFor="offering-description">Description</Label>
         <p className="mt-1 text-sm text-mid">
           Format descriptions using the Bold and New paragraph controls.
@@ -155,14 +155,14 @@ export function OfferingForm({
         <Textarea
           id="offering-description"
           rows={7}
-          className="mt-2"
+          className="mt-2 min-w-0 max-w-full resize-y whitespace-pre-wrap [overflow-wrap:anywhere]"
           {...register("description")}
         />
         <FieldError message={errors.description?.message} />
         {!!watch("description")?.trim() && (
-          <div className="mt-3 rounded-xl border border-line bg-card px-4 py-3">
+          <div className="mt-3 min-w-0 max-w-full overflow-hidden rounded-xl border border-line bg-card px-4 py-3">
             <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted">Public description preview</p>
-            <div className="text-sm leading-relaxed text-mid"><FormattedDescription text={watch("description") ?? ""} /></div>
+            <div className="min-w-0 max-w-full break-words text-sm leading-relaxed text-mid [overflow-wrap:anywhere]"><FormattedDescription text={watch("description") ?? ""} /></div>
           </div>
         )}
         {initial?.slug === "beginners-foundation" && (
@@ -208,7 +208,7 @@ export function OfferingForm({
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-3">
         <div>
           <Label htmlFor="offering-price">
             Price <span className="font-semibold text-muted">(pence — 700 = £7)</span>
