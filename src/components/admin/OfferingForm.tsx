@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { offeringSchema, type OfferingInput } from "@/lib/validation";
 import type { AdminOffering, AdminVenue } from "@/lib/admin-data";
 import { TYPE_LABELS_SINGULAR } from "@/lib/offering-types";
+import { FormattedDescription } from "@/components/catalogue/FormattedDescription";
 import {
   Button,
   FieldError,
@@ -19,7 +20,7 @@ import {
 // Suggested copy is opt-in. The saved database description remains the single
 // source of truth, editable through this form after applying this suggestion.
 const FOUNDATION_DESCRIPTION =
-  "New to skating or looking to improve? Beginners Foundation Part 1 welcomes absolute beginners and improvers. Coaches work in mini groups with exercises tailored to your level, focusing on balance, weight shifting, bubbles, stops, manuals and crossovers. Part 1 means fundamentals, not necessarily easy: repeating the course, even after Part 2, gives you more time to practise and build stronger foundations.";
+  "**We encourage all skaters to start with Part 1**, whether you're an absolute beginner or looking to improve.\n\n**Part 1 doesn't mean easier — it means stronger foundations.** Build the essential skills needed to progress into Part 2 with confidence.\n\nOur courses are progressive: repeat either part to keep learning, refining and challenging yourself.\n\nWe coach in **smaller groups tailored to your ability**, so everyone progresses at their own pace in a fun, safe and supportive space.";
 
 const TYPE_OPTIONS = Object.entries(TYPE_LABELS_SINGULAR) as [
   keyof typeof TYPE_LABELS_SINGULAR,
@@ -39,6 +40,8 @@ export function OfferingForm({
     register,
     handleSubmit,
     setValue,
+    getValues,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<OfferingInput>({
     resolver: zodResolver(offeringSchema),
@@ -129,13 +132,39 @@ export function OfferingForm({
 
       <div>
         <Label htmlFor="offering-description">Description</Label>
+        <p className="mt-1 text-sm text-mid">
+          Format descriptions using the Bold and New paragraph controls.
+          The preview shows how they will appear on the public booking page.
+        </p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button type="button" className="rounded-full border border-line px-3 py-1.5 text-sm font-bold hover:bg-blue-pale"
+            onClick={() => {
+              const field = document.getElementById("offering-description") as HTMLTextAreaElement | null;
+              const value = getValues("description") ?? "";
+              const start = field?.selectionStart ?? value.length;
+              const end = field?.selectionEnd ?? start;
+              const selected = value.slice(start, end) || "important text";
+              setValue("description", value.slice(0, start) + "**" + selected + "**" + value.slice(end), { shouldDirty: true, shouldValidate: true });
+            }}>Bold</button>
+          <button type="button" className="rounded-full border border-line px-3 py-1.5 text-sm font-bold hover:bg-blue-pale"
+            onClick={() => {
+              const value = getValues("description") ?? "";
+              setValue("description", value.trimEnd() + "\\n\\n", { shouldDirty: true, shouldValidate: true });
+            }}>New paragraph</button>
+        </div>
         <Textarea
           id="offering-description"
-          rows={3}
-          className="mt-1"
+          rows={7}
+          className="mt-2"
           {...register("description")}
         />
         <FieldError message={errors.description?.message} />
+        {!!watch("description")?.trim() && (
+          <div className="mt-3 rounded-xl border border-line bg-card px-4 py-3">
+            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted">Public description preview</p>
+            <div className="text-sm leading-relaxed text-mid"><FormattedDescription text={watch("description") ?? ""} /></div>
+          </div>
+        )}
         {initial?.slug === "beginners-foundation" && (
           <div className="mt-2 space-y-2">
             <p className="text-sm text-mid">
