@@ -78,6 +78,12 @@ export function CourseRunForm({
           </Label>
           <Input id="run-label" className="mt-1" {...register("label")} />
           <FieldError message={errors.label?.message} />
+          <p className="mt-1 text-sm text-mid">
+            For Beginners Foundation, name the run &quot;Part 1 - Tuesdays&quot;
+            or &quot;Part 2 - Tuesdays&quot;. Changing the saved label updates the
+            booking flow and confirmation messages, not just the public page.
+            Keep the run&apos;s dates, price and places unchanged if only renaming.
+          </p>
         </div>
         {/* Date and time sit on one row each, so setting up a course reads
             the same way as setting up a drop-in, where OccurrenceForm gets
