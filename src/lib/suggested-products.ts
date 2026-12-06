@@ -29,5 +29,37 @@ export const suggestedProducts = [
     label: "Empowr merch",
     description: "Wear your connection to the Empowr Sk8fam, on and off your skates.",
   },
+  {
+    name: "Rookie Skate Tool (T/Y-Tool)",
+    href: "https://shop.empowrcic.org/search?q=rookie%20tool",
+    image: null,
+    icon: "🔧",
+    label: "Skate maintenance",
+    description: "A useful tool for basic adjustments to your skate set-up.",
+  },
+  {
+    name: "Rio Roller Jam Plugs",
+    href: "https://shop.empowrcic.org/search?q=rio%20jam%20plugs",
+    image: null,
+    icon: "🛼",
+    label: "Skate accessories",
+    description: "For skaters looking to swap toe stops for jam plugs — check fit and compatibility before buying.",
+  },
+  {
+    name: "Protective Gear",
+    href: "https://shop.empowrcic.org/search?q=protective%20pads",
+    image: null,
+    icon: "🛡️",
+    label: "Stay protected",
+    description: "Look for knee pads, elbow pads and wrist guards to help protect you as you learn.",
+  },
+  {
+    name: "Skate Helmet",
+    href: "https://shop.empowrcic.org/search?q=helmet",
+    image: null,
+    icon: "⛑️",
+    label: "Safety essentials",
+    description: "A properly fitted helmet is a sensible addition to your skating kit.",
+  },
 ] as const;
 
