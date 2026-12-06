@@ -80,12 +80,14 @@ export type CatalogueOccurrence = {
   course_run_id: string | null;
   starts_at: string;
   ends_at: string;
+  public_visible: boolean;
   venue: Venue | null; // override; fall back to offering venue
 };
 
 export type CatalogueCourseRun = {
   id: string;
   label: string;
+  public_visible: boolean;
   starts_on: string | null;
   ends_on: string | null;
   price_pence: number | null; // null = offering price
@@ -179,11 +181,12 @@ export async function listOfferingsWithVenues(
       // either, so the two agree on what "this course's venues" means.
       if (offering.enrolment_scope === "per_run") {
         for (const run of await listCourseRuns(offering.id)) {
+          if (run.public_visible === false) continue;
           const venue = run.venue ?? offering.venue;
           if (venue) venuesById.set(venue.id, venue);
         }
       } else {
-        for (const occurrence of await listUpcomingOccurrences(offering.id)) {
+        for (const occurrence of await listUpcomingOccurrences(offering.id, 30, true)) {
           const venue = occurrence.venue ?? offering.venue;
           if (venue) venuesById.set(venue.id, venue);
         }
@@ -233,7 +236,7 @@ const listScheduledOccurrences = unstable_cache(
     const { data, error } = await createPublicClient()
       .from("mem_occurrences")
       .select(
-        "id, course_run_id, starts_at, ends_at, venue:mem_venues(id, name, address, postcode)"
+        "id, course_run_id, starts_at, ends_at, public_visible, venue:mem_venues(id, name, address, postcode)"
       )
       .eq("offering_id", offeringId)
       .eq("status", "scheduled")
@@ -252,12 +255,13 @@ const listScheduledOccurrences = unstable_cache(
 /** Upcoming scheduled occurrences for an offering, soonest first. */
 export async function listUpcomingOccurrences(
   offeringId: string,
-  limit = 30
+  limit = 30,
+  visibleOnly = false
 ): Promise<CatalogueOccurrence[]> {
   const occurrences = await listScheduledOccurrences(offeringId);
   const now = Date.now();
   return occurrences
-    .filter((o) => new Date(o.starts_at).getTime() >= now)
+    .filter((o) => new Date(o.starts_at).getTime() >= now && (!visibleOnly || o.public_visible !== false))
     .slice(0, limit);
 }
 
@@ -401,7 +405,7 @@ export const listCourseRuns = unstable_cache(
     const { data, error } = await createPublicClient()
       .from("mem_course_runs")
       .select(
-        "id, label, starts_on, ends_on, price_pence, starts_at_local, ends_at_local, venue:mem_venues(id, name, address, postcode)"
+        "id, label, starts_on, ends_on, public_visible, price_pence, starts_at_local, ends_at_local, venue:mem_venues(id, name, address, postcode)"
       )
       .eq("offering_id", offeringId)
       .order("starts_on", { ascending: true, nullsFirst: false });

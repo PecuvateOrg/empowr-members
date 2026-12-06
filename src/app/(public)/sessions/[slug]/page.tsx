@@ -134,7 +134,7 @@ export default async function OfferingPage({
     // rather than stopping at an arbitrary cap partway through the year.
     // listScheduledOccurrences() already loads and caches them all — this only
     // changes how many survive the slice, so the cost is markup, not a query.
-    listUpcomingOccurrences(offering.id, 200),
+    listUpcomingOccurrences(offering.id, 200, true),
     offering.enrolment_scope === "per_run"
       ? listCourseRuns(offering.id)
       : Promise.resolve([]),
@@ -155,16 +155,25 @@ export default async function OfferingPage({
   // the shared read would empty that list and its card would render no venue
   // at all — the exact bug the comment in listOfferingsWithVenues() records
   // having already been fixed once.
-  // Beginners Foundation is a book-ahead progression: only advertise intakes
-  // that have not begun yet. Existing courses remain in Admin and booked
-  // members keep their confirmation and direct booking information.
-  // Other course offerings keep their existing mid-run booking behaviour.
   const todayLondon = formatInTimeZone(new Date(), TIMEZONE, "yyyy-MM-dd");
   const courseRuns = allCourseRuns.filter((run) =>
+    run.public_visible !== false &&
     !isCourseRunOver(run.ends_on) &&
     (offering.slug !== "beginners-foundation" ||
       (run.starts_on !== null && run.starts_on >= todayLondon))
   );
+
+  // Visibility is only a presentation setting: do not drop dates with
+  // no course_run_id or from finished intakes. Hide only dates explicitly
+  // attached to an unpublished intake; booking routes stay unchanged.
+  const hiddenRunIds = new Set(
+    allCourseRuns.filter((run) => run.public_visible === false).map((run) => run.id)
+  );
+  const publicOccurrences = offering.enrolment_scope === "per_run"
+    ? occurrences.filter((occurrence) =>
+        occurrence.course_run_id === null || !hiddenRunIds.has(occurrence.course_run_id)
+      )
+    : occurrences;
 
   // Capacity lives at whichever level the offering actually sells at: a
   // per_run course is sold as a whole block (its individual weekly dates
@@ -182,7 +191,7 @@ export default async function OfferingPage({
     capacities =
       offering.enrolment_scope === "per_run"
         ? await courseRunCapacities(courseRuns.map((r) => r.id))
-        : await occurrenceCapacities(occurrences.map((o) => o.id));
+        : await occurrenceCapacities(publicOccurrences.map((o) => o.id));
   } catch (error) {
     console.error("session page capacity read failed", offering.id, error);
   }
@@ -195,7 +204,7 @@ export default async function OfferingPage({
     recentBookings = await recentBookingCounts(
       offering.enrolment_scope === "per_run"
         ? { courseRunIds: courseRuns.map((run) => run.id) }
-        : { occurrenceIds: occurrences.map((occurrence) => occurrence.id) }
+        : { occurrenceIds: publicOccurrences.map((occurrence) => occurrence.id) }
     );
   } catch (error) {
     console.error("session page recent booking read failed", offering.id, error);
@@ -219,9 +228,9 @@ export default async function OfferingPage({
   if (offering.enrolment_scope !== "per_run") {
     try {
       const availability = await earlyBirdAvailability(
-        occurrences.map((o) => o.id)
+        publicOccurrences.map((o) => o.id)
       );
-      for (const occurrence of occurrences) {
+      for (const occurrence of publicOccurrences) {
         const offer = earlyBirdOffer(availability.get(occurrence.id));
         if (offer) {
           earlyBird = offer;
@@ -258,14 +267,14 @@ export default async function OfferingPage({
             <CourseRunList
               offering={offering}
               courseRuns={courseRuns}
-              occurrences={occurrences}
+              occurrences={publicOccurrences}
               capacities={capacities}
               recentBookings={recentBookings}
             />
           ) : (
             <OccurrenceList
               offering={offering}
-              occurrences={occurrences}
+              occurrences={publicOccurrences}
               capacities={capacities}
               recentBookings={recentBookings}
             />
@@ -326,7 +335,7 @@ export default async function OfferingPage({
               carry no venue_id of their own (Roller Skate Events, Prep to
               Street Skate) and previously dropped this card entirely, which
               moved everything below it. */}
-          <VenueCard offering={offering} occurrences={occurrences} />
+          <VenueCard offering={offering} occurrences={publicOccurrences} />
 
           {offering.kit_list && (
             <div className="rounded-2xl bg-card p-5 shadow-sm">

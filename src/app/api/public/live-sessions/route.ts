@@ -62,7 +62,7 @@ async function liveDates(offering: CatalogueOffering): Promise<LiveDate[]> {
   if (offering.enrolment_scope === "per_run") {
     const today = formatInTimeZone(new Date(), TIMEZONE, "yyyy-MM-dd");
     const runs = (await listCourseRuns(offering.id))
-      .filter((r) => r.starts_on && (r.ends_on === null || r.ends_on >= today) && (offering.slug !== "beginners-foundation" || r.starts_on >= today))
+      .filter((r) => r.public_visible !== false && r.starts_on && (r.ends_on === null || r.ends_on >= today) && (offering.slug !== "beginners-foundation" || r.starts_on >= today))
       .slice(0, MAX_DATES);
     const caps = await courseRunCapacities(runs.map((r) => r.id));
     return runs.map((r) => {
@@ -84,7 +84,7 @@ async function liveDates(offering: CatalogueOffering): Promise<LiveDate[]> {
   }
 
   const now = Date.now();
-  const occurrences = (await listUpcomingOccurrences(offering.id, MAX_DATES)).filter(
+  const occurrences = (await listUpcomingOccurrences(offering.id, MAX_DATES, true)).filter(
     (o) => new Date(o.starts_at).getTime() > now
   );
   const caps = await occurrenceCapacities(occurrences.map((o) => o.id));
