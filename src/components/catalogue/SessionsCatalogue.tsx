@@ -43,7 +43,7 @@ function isCatalogueFilter(value: string | null): value is CatalogueFilter {
 function buildUrl(type: CatalogueFilter | undefined, age: string) {
   const params = new URLSearchParams();
   if (type) params.set("type", type);
-  if (age) params.set("age", age);
+  if (age && type !== PRIVATE_BOOKINGS) params.set("age", age);
   const qs = params.toString();
   return qs ? `/sessions?${qs}` : "/sessions";
 }
@@ -113,6 +113,7 @@ export function SessionsCatalogue({
   // "there is genuinely nothing on".
   const ageActive = ageInput !== "";
   const filtersActive = type !== undefined || ageActive;
+  const noAgeMatches = type === undefined && age !== undefined && visible.length === 0;
 
   return (
     <>
@@ -137,7 +138,7 @@ export function SessionsCatalogue({
           onClick={() => chooseType(PRIVATE_BOOKINGS)}
         />
 
-        <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
+        <div className={type === PRIVATE_BOOKINGS ? "hidden" : "flex w-full items-center gap-2 sm:ml-auto sm:w-auto"}>
           <label htmlFor="age-filter" className="text-sm font-bold text-mid">
             Age
           </label>
@@ -151,6 +152,7 @@ export function SessionsCatalogue({
             value={ageInput}
             onChange={(event) => changeAge(event.target.value)}
             placeholder="any"
+            aria-describedby={type === undefined && ageActive && !noAgeMatches ? "session-age-help" : undefined}
             className="w-20 rounded-full border border-line bg-card px-3 py-2.5 text-sm font-semibold text-black focus:border-blue focus:outline-none focus:ring-2 focus:ring-blue-soft"
           />
           {/* Always in the DOM, hidden rather than removed when there is
@@ -188,15 +190,20 @@ export function SessionsCatalogue({
         </div>
       </div>
 
+      {type === undefined && ageActive && !noAgeMatches && (
+        <p id="session-age-help" className="mt-2 text-sm text-mid">
+          Age filters scheduled sessions. Private bookings are also shown.
+        </p>
+      )}
+
       {/* Announce result changes: filtering no longer reloads the page, so
           a screen reader would otherwise get no signal that the list moved. */}
-      <p aria-live="polite" className="sr-only">
-        {resultCount} result{resultCount === 1 ? "" : "s"} shown
+      <p role="status" className={noAgeMatches ? "mt-8 text-sm font-semibold text-mid" : "sr-only"}>
+        {noAgeMatches
+          ? "No scheduled sessions match that age. You can still browse private bookings."
+          : `${resultCount} result${resultCount === 1 ? "" : "s"} shown`}
       </p>
 
-      {/* Both branches below start at mt-8. The empty state used mt-10, so
-          filtering down to no results nudged the page by an extra 8px on top
-          of swapping the content. */}
       {resultCount === 0 ? (
         <p className="mt-8 rounded-2xl bg-card p-8 text-center font-semibold text-mid shadow-sm">
           {filtersActive
@@ -204,7 +211,7 @@ export function SessionsCatalogue({
             : "Our session timetable is being finalised — check back soon."}
         </p>
       ) : (
-        <div className="mt-8 grid gap-5 sm:grid-cols-2">
+        <div className={`grid gap-5 sm:grid-cols-2 ${noAgeMatches ? "mt-4" : "mt-8"}`}>
           {visible.map((offering) => (
             <OfferingCard key={offering.id} offering={offering} />
           ))}
