@@ -44,6 +44,7 @@ export function CourseRunForm({
           capacity: initial.capacity,
           venue_id: initial.venue_id,
           free_skate_hire: initial.free_skate_hire,
+          public_visible: initial.public_visible,
         }
       : {
           offering_id: offeringId,
@@ -56,6 +57,7 @@ export function CourseRunForm({
           capacity: null,
           venue_id: null,
           free_skate_hire: false,
+          public_visible: true,
         },
   });
 
@@ -184,6 +186,12 @@ export function CourseRunForm({
           </select>
           <FieldError message={errors.venue_id?.message} />
         </div>
+        <label className="flex items-start gap-2 sm:col-span-2">
+          <input type="checkbox" className="mt-1 h-5 w-5" {...register("public_visible")} />
+          <span className="text-sm font-semibold text-black">Visible on the public website
+            <span className="block font-normal text-mid">Untick to hide this intake from public listings without cancelling bookings. Direct booking links remain accessible.</span>
+          </span>
+        </label>
         <label className="flex items-start gap-2 sm:col-span-2">
           <input type="checkbox" className="mt-1" {...register("free_skate_hire")} />
           <span className="text-sm font-semibold text-black">

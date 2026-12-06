@@ -50,6 +50,7 @@ export function OccurrenceForm({
           capacity: initial.capacity,
           early_bird_capacity: initial.early_bird_capacity,
           free_for_subscribers: initial.free_for_subscribers ?? false,
+          public_visible: initial.public_visible,
         }
       : {
           offering_id: offeringId,
@@ -59,6 +60,7 @@ export function OccurrenceForm({
           capacity: null,
           early_bird_capacity: null,
           free_for_subscribers: false,
+          public_visible: true,
         },
   });
 
@@ -153,6 +155,12 @@ export function OccurrenceForm({
           <FieldError message={errors.early_bird_capacity?.message} />
         </div>
       </div>
+      <label className="flex items-start gap-3 text-sm font-semibold">
+        <input type="checkbox" className="mt-1 h-5 w-5" {...register("public_visible")} />
+        <span>Visible on the public website
+          <span className="block text-muted">Untick to hide only this date from Members and EELA listings. Bookings are not cancelled; direct booking links remain accessible.</span>
+        </span>
+      </label>
       <label className="flex items-start gap-3 text-sm font-semibold">
         <input type="checkbox" className="mt-1 h-5 w-5" {...register("free_for_subscribers")} />
         <span>Free entry for active subscribed skaters

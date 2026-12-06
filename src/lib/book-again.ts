@@ -68,7 +68,7 @@ export async function bookAgainSuggestions(
       const offering = active.get(g.slug)!;
       let nextDate: string | null = null;
       if (offering.enrolment_scope === "per_occurrence") {
-        const upcoming = await listUpcomingOccurrences(offering.id, 10);
+        const upcoming = await listUpcomingOccurrences(offering.id, 10, true);
         const next = upcoming.find(
           (o) => !alreadyBooked.has(`${o.id}|${g.participantName}`)
         );

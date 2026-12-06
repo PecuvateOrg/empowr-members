@@ -347,6 +347,7 @@ export const occurrenceSchema = z.object({
   // the public page.
   early_bird_capacity: nullableInt(0),
   free_for_subscribers: z.boolean().optional(),
+  public_visible: z.boolean().optional(),
 })
   .refine(
     (d) =>
@@ -380,6 +381,7 @@ export const courseRunSchema = z.object({
   venue_id: nullableUuid(),
   // Optional, not defaulted: a save that omits it must leave the flag alone.
   free_skate_hire: z.boolean().optional(),
+  public_visible: z.boolean().optional(),
 });
 
 export const cancelOccurrenceSchema = z.object({

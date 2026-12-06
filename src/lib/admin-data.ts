@@ -168,6 +168,7 @@ export type AdminOccurrence = {
    *  price, and sold-out identically. */
   early_bird_capacity: number | null;
   free_for_subscribers?: boolean;
+  public_visible: boolean;
   status: "scheduled" | "cancelled_by_empowr" | "completed";
   course_run_id: string | null;
   tally: BookingTally;
@@ -179,7 +180,7 @@ export async function listAdminOccurrences(
   const { data, error } = await createServiceClient()
     .from("mem_occurrences")
     .select(
-      "id, starts_at, ends_at, venue_id, capacity, early_bird_capacity, free_for_subscribers, status, course_run_id"
+      "id, starts_at, ends_at, venue_id, capacity, early_bird_capacity, free_for_subscribers, public_visible, status, course_run_id"
     )
     .eq("offering_id", offeringId)
     .order("starts_at", { ascending: false });
@@ -209,6 +210,7 @@ export type AdminCourseRun = {
   capacity: number | null;
   venue_id: string | null;
   free_skate_hire: boolean;
+  public_visible: boolean;
   tally: BookingTally;
 };
 
@@ -235,7 +237,7 @@ export async function listAdminCourseRuns(
   const { data, error } = await createServiceClient()
     .from("mem_course_runs")
     .select(
-      "id, label, starts_on, ends_on, starts_at_local, ends_at_local, price_pence, capacity, venue_id, free_skate_hire"
+      "id, label, starts_on, ends_on, starts_at_local, ends_at_local, price_pence, capacity, venue_id, free_skate_hire, public_visible"
     )
     .eq("offering_id", offeringId)
     .order("starts_on", { ascending: false, nullsFirst: true });
