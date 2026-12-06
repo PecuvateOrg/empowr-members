@@ -221,7 +221,7 @@ function OccurrenceRow({
             >
               {STATUS_LABELS[occurrence.status]}
             </span>
-            {!occurrence.public_visible && (
+            {occurrence.public_visible === false && (
               <span className="ml-2 rounded-full bg-line px-2.5 py-0.5 text-xs font-bold text-mid">Hidden from public listings</span>
             )}
           </p>
