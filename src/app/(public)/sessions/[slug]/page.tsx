@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { formatInTimeZone } from "date-fns-tz";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -44,6 +45,7 @@ import {
   type PlanWithEntitlements,
 } from "@/lib/membership";
 import { isCourseRunOver } from "@/lib/catalogue-filters";
+import { TIMEZONE } from "@/lib/business-rules";
 import { describeSlot } from "@/lib/slot-describe";
 import { links } from "@/lib/links";
 import { recentBookingCounts } from "@/lib/recent-bookings";
@@ -153,7 +155,16 @@ export default async function OfferingPage({
   // the shared read would empty that list and its card would render no venue
   // at all — the exact bug the comment in listOfferingsWithVenues() records
   // having already been fixed once.
-  const courseRuns = allCourseRuns.filter((run) => !isCourseRunOver(run.ends_on));
+  // Beginners Foundation is a book-ahead progression: only advertise intakes
+  // that have not begun yet. Existing courses remain in Admin and booked
+  // members keep their confirmation and direct booking information.
+  // Other course offerings keep their existing mid-run booking behaviour.
+  const todayLondon = formatInTimeZone(new Date(), TIMEZONE, "yyyy-MM-dd");
+  const courseRuns = allCourseRuns.filter((run) =>
+    !isCourseRunOver(run.ends_on) &&
+    (offering.slug !== "beginners-foundation" ||
+      (run.starts_on !== null && run.starts_on >= todayLondon))
+  );
 
   // Capacity lives at whichever level the offering actually sells at: a
   // per_run course is sold as a whole block (its individual weekly dates
