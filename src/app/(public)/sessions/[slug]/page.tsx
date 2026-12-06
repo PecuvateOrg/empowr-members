@@ -414,7 +414,7 @@ function CourseRunList({
           {offering.slug === "beginners-foundation" && <SuggestedProducts />}
         </>
       )}
-      {courseRuns.map((run, index) => {
+      {courseRuns.map((run) => {
         const runOccurrences = occurrences.filter(
           (o) => o.course_run_id === run.id
         );
@@ -490,17 +490,13 @@ function CourseRunList({
               </ul>
             )}
           </div>
-          {offering.slug === "beginners-foundation" && index === 0 && (
-            <>
-              <SuggestedProducts />
-              {courseRuns.length > 1 && (
-                <h2 className="pt-4 text-xl font-extrabold text-black">More upcoming courses</h2>
-              )}
-            </>
-          )}
+          {/* Keep all course intakes together. Shop recommendations follow the full list below. */}
           </Fragment>
         );
       })}
+      {offering.slug === "beginners-foundation" && courseRuns.length > 0 && (
+        <SuggestedProducts />
+      )}
       </div>
     </div>
   );
