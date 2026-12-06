@@ -402,6 +402,7 @@ function CourseRunList({
   // between a weekly session and a course. The CONTENTS differ; the shell
   // must not.
   return (
+    <>
     <div className="rounded-2xl bg-card p-4 shadow-sm sm:p-6">
       <h2 className="flex items-center gap-2 text-xl font-extrabold text-black">
         <CalendarDays className="h-5 w-5 text-blue" aria-hidden /> Upcoming
@@ -409,12 +410,9 @@ function CourseRunList({
       </h2>
       <div className="mt-4 space-y-4">
       {courseRuns.length === 0 && (
-        <>
-          <DatesComingSoon title={offering.title} />
-          {offering.slug === "beginners-foundation" && <SuggestedProducts />}
-        </>
+        <DatesComingSoon title={offering.title} />
       )}
-      {courseRuns.map((run, index) => {
+      {courseRuns.map((run) => {
         const runOccurrences = occurrences.filter(
           (o) => o.course_run_id === run.id
         );
@@ -490,19 +488,17 @@ function CourseRunList({
               </ul>
             )}
           </div>
-          {offering.slug === "beginners-foundation" && index === 0 && (
-            <>
-              <SuggestedProducts />
-              {courseRuns.length > 1 && (
-                <h2 className="pt-4 text-xl font-extrabold text-black">More upcoming courses</h2>
-              )}
-            </>
-          )}
           </Fragment>
         );
       })}
       </div>
     </div>
+    {offering.slug === "beginners-foundation" && (
+      <div className="rounded-2xl bg-card p-4 shadow-sm sm:p-6">
+        <SuggestedProducts />
+      </div>
+    )}
+    </>
   );
 }
 
