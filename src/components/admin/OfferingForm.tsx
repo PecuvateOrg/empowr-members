@@ -16,6 +16,11 @@ import {
   Textarea,
 } from "@/components/ui/form";
 
+// Suggested copy is opt-in. The saved database description remains the single
+// source of truth, editable through this form after applying this suggestion.
+const FOUNDATION_DESCRIPTION =
+  "New to skating or looking to improve? Beginners Foundation Part 1 welcomes absolute beginners and improvers. Coaches work in mini groups with exercises tailored to your level, focusing on balance, weight shifting, bubbles, stops, manuals and crossovers. Part 1 means fundamentals, not necessarily easy: repeating the course, even after Part 2, gives you more time to practise and build stronger foundations.";
+
 const TYPE_OPTIONS = Object.entries(TYPE_LABELS_SINGULAR) as [
   keyof typeof TYPE_LABELS_SINGULAR,
   string,
@@ -33,6 +38,7 @@ export function OfferingForm({
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<OfferingInput>({
     resolver: zodResolver(offeringSchema),
@@ -130,6 +136,22 @@ export function OfferingForm({
           {...register("description")}
         />
         <FieldError message={errors.description?.message} />
+        {initial?.slug === "beginners-foundation" && (
+          <div className="mt-2 space-y-2">
+            <p className="text-sm text-mid">
+              Part 1 welcomes absolute beginners and improvers. Use the suggested
+              description below or edit your own wording. Nothing changes publicly
+              until you save this offering.
+            </p>
+            <button
+              type="button"
+              className="rounded-full border border-blue px-4 py-2 text-sm font-bold text-blue hover:bg-blue-pale"
+              onClick={() => setValue("description", FOUNDATION_DESCRIPTION, { shouldDirty: true, shouldValidate: true })}
+            >
+              Insert Part 1 / Part 2 course description
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
