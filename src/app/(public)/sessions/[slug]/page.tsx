@@ -223,7 +223,7 @@ export default async function OfferingPage({
   }
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+    <main className="mx-auto w-full min-w-0 max-w-4xl px-4 py-10 sm:px-6">
       <div className="flex flex-wrap items-center gap-2">
         <span className="rounded-full bg-blue-pale px-3 py-1 text-xs font-bold text-blue-dark">
           {TYPE_LABELS_SINGULAR[offering.type]}
@@ -236,13 +236,13 @@ export default async function OfferingPage({
         {offering.title}
       </h1>
       {offering.description && (
-        <div className="mt-2 max-w-2xl leading-relaxed text-mid">
+        <div className="mt-2 min-w-0 max-w-full break-words leading-relaxed text-mid [overflow-wrap:anywhere] sm:max-w-2xl">
           <FormattedDescription text={offering.description} />
         </div>
       )}
 
       <div className="mt-8 grid min-w-0 grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_280px]">
-        <section className="min-w-0 space-y-6">
+        <section className="min-w-0 max-w-full space-y-6">
           {offering.enrolment_scope === "per_run" ? (
             <CourseRunList
               offering={offering}
