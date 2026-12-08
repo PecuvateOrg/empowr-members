@@ -29,6 +29,7 @@ import {
 import { SuggestedProducts } from "@/components/catalogue/SuggestedProducts";
 import { FormattedDescription, descriptionPlainText } from "@/components/catalogue/FormattedDescription";
 import { PolicyNotice } from "@/components/catalogue/PolicyNotice";
+import { SessionJsonLd } from "@/components/catalogue/SessionJsonLd";
 import {
   OccurrenceDates,
   PlacesRemaining,
@@ -244,6 +245,12 @@ export default async function OfferingPage({
 
   return (
     <main className="mx-auto w-full min-w-0 max-w-4xl px-4 py-10 sm:px-6">
+      <SessionJsonLd
+        offering={offering}
+        occurrences={publicOccurrences}
+        courseRuns={courseRuns}
+        url={`https://members.empowrcic.org/sessions/${offering.slug}`}
+      />
       <div className="flex flex-wrap items-center gap-2">
         <span className="rounded-full bg-blue-pale px-3 py-1 text-xs font-bold text-blue-dark">
           {TYPE_LABELS_SINGULAR[offering.type]}

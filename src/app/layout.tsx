@@ -26,6 +26,8 @@ export const metadata: Metadata = {
   description:
     "Book sessions, manage your subscriptions, and access everything Empowr CIC offers — in one place.",
   manifest: "/site.webmanifest",
+  // "./" resolves to each page's own URL (ARS R4).
+  alternates: { canonical: "./" },
   icons: {
     icon: [
       { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
