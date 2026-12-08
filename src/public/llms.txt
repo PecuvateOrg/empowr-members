@@ -1,0 +1,15 @@
+# Empowr Members
+
+> Empowr Members is the booking and membership platform of Empowr CIC: browse and book skating sessions (drop-ins, lessons, courses, camps and events), buy memberships and manage bookings.
+
+Empowr CIC is a movement working towards becoming a nationally recognised Health Activities Provider promoting lifelong wellbeing through experiential learning. More: https://empowrcic.org
+
+## Pages
+
+- [Sessions](https://members.empowrcic.org/sessions): every bookable Empowr session, with dates, venues, ages and prices
+- [Contact](https://members.empowrcic.org/contact): questions about bookings and memberships
+
+## Related
+
+- [Empowr CIC](https://empowrcic.org): the organisation
+- [EELA](https://eela.empowrcic.org): Empowr's programmes explained

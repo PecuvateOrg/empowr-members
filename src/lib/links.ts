@@ -61,7 +61,6 @@ export const footerLinks = {
     "https://find-and-update.company-information.service.gov.uk/company/13660924",
   socialInstagram: "https://www.instagram.com/empowr.cic",
   socialFacebook: "https://www.facebook.com/empowr.cic",
-  socialYoutube: "https://www.youtube.com/@empowr.cic",
   socialLinkedIn: "https://www.linkedin.com/company/empowr-cic",
   socialWhatsApp: "https://chat.whatsapp.com/BuKlBkfDxHs2jdPyRzXwza",
 } as const;

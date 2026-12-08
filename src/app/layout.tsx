@@ -53,6 +53,32 @@ export const metadata: Metadata = {
   },
 };
 
+// Organization description: first sentence of the CNS Base Narrative
+// (company/identity/overview.md). Social profiles: company/operations/links.md.
+const JSON_LD = [
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: "Empowr CIC",
+    url: "https://empowrcic.org",
+    description:
+      "Empowr CIC is a movement working towards becoming a nationally recognised Health Activities Provider promoting lifelong wellbeing through experiential learning.",
+    sameAs: [
+      "https://www.linkedin.com/company/empowr-cic",
+      "https://www.instagram.com/empowr.cic",
+      "https://www.facebook.com/empowr.cic",
+    ],
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "Empowr Members",
+    url: "https://members.empowrcic.org",
+    description:
+      "Book Empowr CIC sessions, manage memberships and access everything Empowr offers in one place.",
+  },
+];
+
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
@@ -60,6 +86,7 @@ export default function RootLayout({
     <html lang="en-GB" className={nunito.variable}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: SW_REGISTER }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }} />
         {/* Catch the browser's install offer before React loads: see lib/install-event.ts. */}
         <script dangerouslySetInnerHTML={{ __html: INSTALL_CAPTURE_SCRIPT }} />
       </head>
