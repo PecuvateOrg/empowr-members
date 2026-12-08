@@ -67,6 +67,30 @@ export default function Home() {
           Create an account
         </Link>
       </p>
+      {/* Plain text in the server HTML so search engines and AI agents, which
+          do not run JavaScript, can tell what this site is for (ARS R3). */}
+      <section className="mt-6 max-w-xl space-y-3 text-left text-sm leading-relaxed text-mid">
+        <h2 className="text-base font-extrabold text-black">What you can do here</h2>
+        <p>
+          Empowr Members is the booking and membership site of Empowr CIC, a
+          community interest company running roller skating sessions, courses
+          and holiday camps in south-east London for children, adults and
+          families.
+        </p>
+        <p>
+          With a free Empowr Member account you can book a single session or a
+          full course, pay online, and keep your tickets in one place. You can
+          take out a monthly subscription that reserves your place every week,
+          move a booking to another date, and sign the risk waiver before your
+          first session. Parents and guardians can book for their children from
+          the same account.
+        </p>
+        <p>
+          To see what is on, where it runs and what it costs, explore our
+          sessions, then come back here to book. If you have a question about a
+          booking, <Link href="/contact" className="text-blue hover:text-blue-dark">contact us</Link>.
+        </p>
+      </section>
     </main>
   );
 }
