@@ -93,6 +93,13 @@ const nextConfig: NextConfig = {
         destination: "/sessions/beginners-foundation",
         permanent: true,
       },
+      // The manifest is /site.webmanifest (layout.tsx), but crawlers guess
+      // the default name: ClaudeBot got a 404 here on 2026-12-11.
+      {
+        source: "/manifest.webmanifest",
+        destination: "/site.webmanifest",
+        permanent: true,
+      },
     ];
   },
 };
