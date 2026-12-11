@@ -21,7 +21,7 @@
 // pass re-reads the new date. Saying so stops a member binning a valid pass.
 //
 // Built on lib/emails/shell.ts rather than lib/email.ts so the template stays
-// pure (no Resend, no `server-only`) and can be rendered in a test.
+// pure (no email transport, no `server-only`) and can be rendered in a test.
 import {
   emailLayout,
   detailRow,

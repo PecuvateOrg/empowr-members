@@ -71,7 +71,7 @@ export async function sendEmailBatch(
   idempotencyKey: string
 ): Promise<BatchOutcome[]> {
   if (items.length === 0) return [];
-  // 12/s stays under the SES account rate (14/s; raise requested 2026-11-26). Revisit with the quota.
+  // 12/s stays under the SES account rate (14/s; AWS granted 25/s on 2026-12-02, not yet applied). Revisit with the quota.
   const results = await sendBatch(
     items.map((item, i) => ({ ...item, idempotencyKey: `${idempotencyKey}-${i}` })),
     { perSecond: 12 }

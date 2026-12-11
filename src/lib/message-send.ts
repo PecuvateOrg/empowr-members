@@ -3,11 +3,11 @@
 // Order matters and is the point of this file:
 //   1. the message row and one recipient row per account are written FIRST, so whatever happens next
 //      is visible in the sent log;
-//   2. email goes out in Resend batches of <=100, and each recipient's result is recorded against its
+//   2. email goes out through the email transport (lib/email.ts: SES, or Resend as fallback) in batches of <=100, and each recipient's result is recorded against its
 //      own row - a failure is stored on the message, never swallowed;
 //   3. push goes to every subscription of every recipient, and a 404/410 deletes the dead one.
 //
-// Pure of I/O: the database, Resend and the push service come in as `deps`, so the verify suite can
+// Pure of I/O: the database, the email transport and the push service come in as `deps`, so the verify suite can
 // prove batching, idempotency keys, failure recording and dead-subscription cleanup without any of them.
 // The real dependencies are wired in lib/message-store.ts.
 import type { BatchEmail, BatchOutcome } from "@/lib/email";
