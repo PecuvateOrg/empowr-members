@@ -16,7 +16,7 @@ export const COACH_WINDOW_DAYS = 7;
 export const EMAIL_BATCH_SIZE = 100;
 
 export type SenderRole = "admin" | "coach";
-export type AudienceType = "occurrence" | "offering" | "account" | "segment";
+export type AudienceType = "occurrence" | "offering" | "offering_past" | "offering_all" | "account" | "segment";
 export type Audience = { type: AudienceType; id: string };
 
 /** Admin-only groups worked out by mem_message_audience('segment', id). The ids are fixed and must

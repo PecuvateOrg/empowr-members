@@ -218,3 +218,26 @@ test("bad input is refused: empty subject, multi-line subject, oversize body, mi
   }
   assert.equal(sent.length, 0);
 });
+
+for (const type of ["offering_past", "offering_all"]) {
+  test(`coach cannot preview or send ${type}`, async () => {
+    const audience = { type, id: OFFERING };
+    assert.equal((await post(previewRoute, { audience })).status, 403);
+    assert.equal((await post(sendRoute, sendBody(audience))).status, 403);
+    assert.deepEqual(rpcCalls, []);
+    assert.equal(sent.length, 0);
+  });
+  test(`admin previews and sends ${type} through the history resolver`, async () => {
+    staff = { id: "admin-user", email: "admin@empowrcic.org" };
+    const audience = { type, id: OFFERING };
+    const response = await post(previewRoute, { audience });
+    assert.equal(response.status, 200);
+    const preview = await response.json();
+    assert.match(preview.label, /previous attendees/);
+    assert.equal(preview.count, 2);
+    assert.equal((await post(sendRoute, sendBody(audience))).status, 201);
+    assert.deepEqual(rpcCalls, ["mem_message_offering_history", "mem_message_offering_history"]);
+    assert.equal(sent.length, 1);
+    assert.deepEqual(sent[0].message.audience, audience);
+  });
+}

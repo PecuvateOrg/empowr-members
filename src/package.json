@@ -88,7 +88,8 @@
     "verify:eccp-register-access": "node --import ../ops/scripts/register-alias.mjs --test ../ops/scripts/verify-eccp-register-access.ts",
     "verify:eccp-register-server": "node --experimental-test-module-mocks --import ../ops/scripts/register-booking-test.mjs --test ../ops/scripts/verify-eccp-register-server.ts",
     "verify:eccp-register-sql": "node --import ../ops/scripts/register-alias.mjs --test ../ops/scripts/verify-eccp-register-sql.mjs",
-    "verify:eccp-register-routes": "node --experimental-test-module-mocks --import ../ops/scripts/register-booking-test.mjs --test ../ops/scripts/verify-eccp-register-routes.ts"
+    "verify:eccp-register-routes": "node --experimental-test-module-mocks --import ../ops/scripts/register-booking-test.mjs --test ../ops/scripts/verify-eccp-register-routes.ts",
+    "verify:message-history": "node --test ../ops/scripts/verify-message-history.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-sesv2": "^3.1178.0",
