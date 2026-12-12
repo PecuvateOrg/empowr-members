@@ -8,7 +8,9 @@ import type { createServiceClient } from "@/lib/supabase/service";
 import { formatOccurrence } from "@/lib/format";
 import {
   authoriseAudience,
+  describeFilters,
   SEGMENTS,
+  type AudienceFilters,
   type Audience,
   type RecipientPreview,
   type SenderRole,
@@ -17,12 +19,31 @@ import {
 type Service = ReturnType<typeof createServiceClient>;
 
 export type PreparedAudience =
-  | { ok: true; label: string; recipients: RecipientPreview[] }
+  /** label: what staff see. familyLabel: the "About" line families see in the email and inbox; for a
+   *  custom group only the offering names, never the filters (a family is not told it is "lapsed"). */
+  | { ok: true; label: string; familyLabel: string; recipients: RecipientPreview[] }
   | { ok: false; status: 403 | 404 | 500; error: string };
 
-type Target = { label: string; startsAt: string | null };
+type Target = { label: string; familyLabel?: string; startsAt: string | null };
+
+async function customLabel(service: Service, filters: AudienceFilters): Promise<Target> {
+  const names: Record<string, string> = {};
+  if (filters.offering_ids?.length) {
+    const { data, error } = await service.from("mem_offerings").select("id, title").in("id", filters.offering_ids);
+    if (error) throw new Error(`offering read failed: ${error.message}`);
+    for (const o of data ?? []) names[o.id as string] = o.title as string;
+  }
+  if (filters.venue_ids?.length) {
+    const { data, error } = await service.from("mem_venues").select("id, name").in("id", filters.venue_ids);
+    if (error) throw new Error(`venue read failed: ${error.message}`);
+    for (const v of data ?? []) names[v.id as string] = v.name as string;
+  }
+  const familyLabel = (filters.offering_ids ?? []).map((id) => names[id]).filter(Boolean).join(", ");
+  return { label: describeFilters(filters, names), familyLabel, startsAt: null };
+}
 
 async function loadTarget(service: Service, audience: Audience): Promise<Target | null> {
+  if (audience.type === "custom") return customLabel(service, audience.filters);
   if (audience.type === "occurrence") {
     const { data, error } = await service
       .from("mem_occurrences")
@@ -68,12 +89,15 @@ export async function prepareAudience(
     const gate = authoriseAudience(role, audience, target.startsAt, now);
     if (!gate.ok) return gate;
 
-    const { data, error } = await service.rpc("mem_message_audience", { p_type: audience.type, p_id: audience.id });
+    const { data, error } =
+      audience.type === "custom"
+        ? await service.rpc("mem_message_custom_audience", { p_filters: audience.filters })
+        : await service.rpc("mem_message_audience", { p_type: audience.type, p_id: audience.id });
     if (error) throw new Error(`audience read failed: ${error.message}`);
     const recipients = ((data ?? []) as { account_id: string; account_name: string; participant_names: string[] }[]).map(
       (r) => ({ accountId: r.account_id, accountName: r.account_name, participantNames: r.participant_names ?? [] })
     );
-    return { ok: true, label: target.label, recipients };
+    return { ok: true, label: target.label, familyLabel: target.familyLabel ?? target.label, recipients };
   } catch (err) {
     console.error("prepareAudience failed", audience, err);
     return { ok: false, status: 500, error: "Could not work out who this message would reach. Nothing was sent." };

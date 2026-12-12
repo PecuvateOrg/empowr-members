@@ -16,8 +16,65 @@ export const COACH_WINDOW_DAYS = 7;
 export const EMAIL_BATCH_SIZE = 100;
 
 export type SenderRole = "admin" | "coach";
-export type AudienceType = "occurrence" | "offering" | "account" | "segment";
-export type Audience = { type: AudienceType; id: string };
+export type AudienceType = "occurrence" | "offering" | "account" | "segment" | "custom";
+
+export const BOOKING_STATUSES = ["confirmed", "attended", "no_show", "cancelled", "credited", "refunded"] as const;
+export type BookingStatus = (typeof BOOKING_STATUSES)[number];
+
+/** A custom audience: families with a booking matching the booking filters, narrowed by the account
+ *  filters. Resolved by mem_message_custom_audience (ops/sql/members-message-custom-audience.sql).
+ *  Every key is optional; dates are London calendar days (yyyy-mm-dd), inclusive. */
+export type AudienceFilters = {
+  offering_ids?: string[];
+  venue_ids?: string[];
+  from?: string;
+  to?: string;
+  statuses?: BookingStatus[];
+  membership?: "any" | "active" | "none";
+  has_credit?: boolean;
+  emergency_contact_missing?: boolean;
+  not_booked_since?: string;
+  exclude_message_ids?: string[];
+};
+
+export type Audience =
+  | { type: Exclude<AudienceType, "custom">; id: string }
+  | { type: "custom"; filters: AudienceFilters };
+
+const STATUS_WORDS: Record<BookingStatus, string> = {
+  confirmed: "booked",
+  attended: "attended",
+  no_show: "no-show",
+  cancelled: "cancelled",
+  credited: "credited",
+  refunded: "refunded",
+};
+
+const ukDate = (d: string) => {
+  const [y, m, day] = d.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, day)).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+};
+
+/** A plain-English label for a custom audience, for the preview, the sent log and the email footer.
+ *  `names` maps offering/venue ids to their titles. */
+export function describeFilters(f: AudienceFilters, names: Record<string, string> = {}): string {
+  const list = (ids: string[] | undefined) => (ids ?? []).map((id) => names[id] ?? "unknown").join(" or ");
+  const statuses = f.statuses ?? ["confirmed", "attended"];
+  const parts = [`Families ${statuses.map((s) => STATUS_WORDS[s]).join(" or ")}`];
+  parts.push(f.offering_ids?.length ? `on ${list(f.offering_ids)}` : "on any session");
+  if (f.venue_ids?.length) parts.push(`at ${list(f.venue_ids)}`);
+  if (f.from && f.to) parts.push(`from ${ukDate(f.from)} to ${ukDate(f.to)}`);
+  else if (f.from) parts.push(`from ${ukDate(f.from)}`);
+  else if (f.to) parts.push(`up to ${ukDate(f.to)}`);
+  const extra: string[] = [];
+  if (f.not_booked_since) extra.push(`nothing booked since ${ukDate(f.not_booked_since)}`);
+  if (f.membership === "active") extra.push("active members");
+  if (f.membership === "none") extra.push("not members");
+  if (f.has_credit) extra.push("holding credit");
+  if (f.emergency_contact_missing) extra.push("emergency contact missing");
+  if (f.exclude_message_ids?.length) extra.push(`not already sent ${f.exclude_message_ids.length === 1 ? "an earlier message" : `${f.exclude_message_ids.length} earlier messages`}`);
+  return `${parts.join(" ")}${extra.length ? `; ${extra.join(", ")}` : ""}`;
+}
 
 /** Admin-only groups worked out by mem_message_audience('segment', id). The ids are fixed and must
  *  match ops/sql/members-message-segments.sql. */
@@ -153,7 +210,7 @@ export function describeRecipients(recipients: RecipientPreview[], audienceType:
   const familyWord = `${families} ${families === 1 ? "family" : "families"}`;
   if (audienceType === "account") return families === 1 ? "1 member" : `${families} members`;
   const children = new Set(recipients.flatMap((r) => r.participantNames.map((n) => `${r.accountId}:${n}`))).size;
-  if (audienceType === "segment") return `${familyWord}, ${children} ${children === 1 ? "skater" : "skaters"}`;
+  if (audienceType === "segment" || audienceType === "custom") return `${familyWord}, ${children} ${children === 1 ? "skater" : "skaters"}`;
   return `${familyWord}, ${children} ${children === 1 ? "child" : "children"}`;
 }
 

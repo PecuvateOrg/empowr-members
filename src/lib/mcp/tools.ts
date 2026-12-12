@@ -25,7 +25,7 @@ import { privateRescheduleSchema, reschedulePrivateBooking } from "@/lib/private
 import { formatOccurrence } from "@/lib/format";
 import { authoriseAudience, describeRecipients, SEGMENTS, type Audience, type SenderRole } from "@/lib/message-core";
 import { prepareAudience } from "@/lib/message-audience";
-import { listMessageOfferings, listSentMessages } from "@/lib/message-log";
+import { listMessageOfferings, listMessageVenues, listSentMessages } from "@/lib/message-log";
 import { audienceSchema, sendSchema } from "@/lib/message-schema";
 import { sendMessage } from "@/lib/message-send";
 import { messageSenderFor } from "@/lib/message-sender";
@@ -92,7 +92,7 @@ const sentMessagesInput = z.object({
 
 const previewInput = sendSchema.pick({ audience: true, subject: true, body: true, urgent: true }).extend({
   audience: audienceSchema.describe(
-    "Who to message: {type: 'occurrence', id: <session id from list_sessions>}, or for admins also 'offering', 'account' (id from find_member) or 'segment' (id from list_message_groups)."
+    "Who to message: {type: 'occurrence', id: <session id from list_sessions>}, or for admins also 'offering', 'account' (id from find_member) or 'segment' (id from list_message_groups), or {type: 'custom', filters: {...}} to build a group from filters (admins only): offering_ids, venue_ids (ids from list_message_groups), from/to (yyyy-mm-dd, London, inclusive, past or future), statuses (default ['confirmed','attended']; also 'no_show','cancelled','credited','refunded'), membership ('any'|'active'|'none'), has_credit, emergency_contact_missing, not_booked_since (yyyy-mm-dd: leave out families with a booking from that day on), exclude_message_ids (ids from list_sent_messages). Every family reached has a booking matching the booking filters."
   ),
   urgent: z.boolean().default(false).describe("Marks the message URGENT. Only for same-day changes such as a cancelled session."),
 });
@@ -304,12 +304,13 @@ export const TOOLS: Record<string, Tool> = {
     title: "Message groups",
     kind: "read",
     description:
-      "The fixed groups and courses an administrator can message, with their ids, for preview_message. (Single sessions come from list_sessions; single families from find_member.)",
+      "The fixed groups and courses an administrator can message, and the venues, with their ids, for preview_message (offerings and venues also for a custom audience's offering_ids and venue_ids). (Single sessions come from list_sessions; single families from find_member.)",
     roles: ["admin"],
     input: z.object({}),
     run: async () => ({
       segments: SEGMENTS.map((g) => ({ id: g.id, label: g.label, audience_type: "segment" })),
       offerings: (await listMessageOfferings()).map((o) => ({ id: o.id, title: o.title, audience_type: "offering" })),
+      venues: await listMessageVenues(),
     }),
   },
 
@@ -396,7 +397,7 @@ export const TOOLS: Record<string, Tool> = {
             from: sender.identity.from,
             signOff: sender.identity.signOff,
             audience: m.audience,
-            audienceLabel: prepared.label,
+            audienceLabel: prepared.familyLabel,
             subject: m.subject,
             body: m.body,
             urgent: m.urgent,

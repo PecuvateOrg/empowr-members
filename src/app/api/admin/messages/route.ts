@@ -50,7 +50,7 @@ export async function POST(request: Request) {
         from: identity.from,
         signOff: identity.signOff,
         audience: v.audience,
-        audienceLabel: prepared.label,
+        audienceLabel: prepared.familyLabel,
         subject: v.subject,
         body: v.body,
         urgent: v.urgent,
