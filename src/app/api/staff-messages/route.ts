@@ -6,7 +6,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { describeRecipients, SEGMENTS } from "@/lib/message-core";
 import { prepareAudience } from "@/lib/message-audience";
-import { listMessageOfferings, listMessageSessions, listSentMessages } from "@/lib/message-log";
+import { listMessageOfferings, listMessageVenues, listMessageSessions, listSentMessages } from "@/lib/message-log";
 import { audienceSchema, sendSchema } from "@/lib/message-schema";
 import { sendMessage } from "@/lib/message-send";
 import { messageSenderFor } from "@/lib/message-sender";
@@ -43,8 +43,14 @@ async function sharedSender() {
 
 export async function GET(request: NextRequest) {
   if (!authorised(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const [sessions, offerings, sent] = await Promise.all([listMessageSessions(ROLE), listMessageOfferings(), listSentMessages(20)]);
-  return NextResponse.json({ sessions, offerings, segments: SEGMENTS, sent });
+  const [sessions, offerings, venues, sent] = await Promise.all([
+    listMessageSessions(ROLE),
+    listMessageOfferings(),
+    listMessageVenues(),
+    listSentMessages(20),
+  ]);
+  // venues: for a custom group's venue filter (the Dashboard's Build a group).
+  return NextResponse.json({ sessions, offerings, segments: SEGMENTS, venues, sent });
 }
 
 export async function POST(request: NextRequest) {
