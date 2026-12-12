@@ -99,3 +99,18 @@ RLS: members can read only their own recipient rows and the messages they belong
 2. Admin/coach send screen + email + inbox (`/messages`, nav badge) — useful on its own.
 3. Service worker, install banner, push permission, push sending.
 4. Verify live with tech@pecuvate.com: install on Android and iPhone, allow push, send a session message from a coach account, confirm email, inbox, and lock-screen alert; deny-permission and expired-subscription paths.
+
+
+## Offering history audiences
+
+Administrators can choose upcoming bookings (`offering`, the existing default), recorded previous
+attendees (`offering_past`), or both (`offering_all`). Both the staff composer and MCP preview/send
+use the same resolver. Previous attendance means a past non-cancelled occurrence booking marked
+`attended`, or a course enrolment with a recorded meeting check-in. Past confirmed bookings alone
+are excluded. Families and participant names are deduplicated before preview and send. This is
+limited to attendance recorded in Members; historic visits without check-ins are not inferred.
+
+Apply `ops/sql/members-message-history.sql` before deploying the new choices. The new resolver is
+service-role only; coaches remain restricted to their existing single-session audience. The existing
+preview, changed-recipient-count check and send confirmation still apply. Date filtering is not
+included in this change; previous attendees covers all recorded history for that offering.

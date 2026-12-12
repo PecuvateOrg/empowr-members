@@ -50,6 +50,8 @@ export function MessageComposer({
   logHref?: string;
 }) {
   const [audienceType, setAudienceType] = useState<AudienceType>("occurrence");
+  const [offeringAudience, setOfferingAudience] = useState<"offering" | "offering_past" | "offering_all">("offering");
+  const selectedType = audienceType === "offering" ? offeringAudience : audienceType;
   const [audienceId, setAudienceId] = useState("");
   const [memberQuery, setMemberQuery] = useState("");
   const [memberHits, setMemberHits] = useState<MemberHit[]>([]);
@@ -99,7 +101,7 @@ export function MessageComposer({
       const response = await fetch("/api/admin/messages/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ audience: { type: audienceType, id: audienceId } }),
+        body: JSON.stringify({ audience: { type: selectedType, id: audienceId } }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Could not check who this reaches.");
@@ -121,7 +123,7 @@ export function MessageComposer({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          audience: { type: audienceType, id: audienceId },
+          audience: { type: selectedType, id: audienceId },
           subject,
           body,
           urgent,
@@ -223,7 +225,7 @@ export function MessageComposer({
 
       {audienceType === "offering" && (
         <div>
-          <Label htmlFor="msg-offering">Offering (every upcoming date)</Label>
+          <Label htmlFor="msg-offering">Offering</Label>
           <select
             id="msg-offering"
             value={audienceId}
@@ -235,6 +237,18 @@ export function MessageComposer({
               <option key={o.id} value={o.id}>{o.title}</option>
             ))}
           </select>
+          <Label htmlFor="msg-offering-audience">Who to include</Label>
+          <select
+            id="msg-offering-audience"
+            value={offeringAudience}
+            onChange={(e) => edit(setOfferingAudience)(e.target.value as typeof offeringAudience)}
+            className="mt-1 w-full rounded-xl border border-line bg-card px-4 py-2.5 text-black focus:border-blue focus:outline-none focus:ring-2 focus:ring-blue-soft"
+          >
+            <option value="offering">Upcoming bookings</option>
+            <option value="offering_past">Previous attendees</option>
+            <option value="offering_all">Upcoming bookings and previous attendees</option>
+          </select>
+          <p className="mt-2 text-sm text-mid">Previous attendees have a recorded check-in. Each family receives one message.</p>
         </div>
       )}
 
@@ -321,7 +335,7 @@ export function MessageComposer({
           </p>
           {preview.senderError && <FormNotice tone="error">{preview.senderError}</FormNotice>}
           <div>
-            <p className="text-lg font-black text-black">{preview.count === 0 ? "Nobody is booked on this" : `This reaches ${preview.summary}`}</p>
+            <p className="text-lg font-black text-black">{preview.count === 0 ? "No families match this audience" : `This reaches ${preview.summary}`}</p>
             {preview.label && <p className="text-sm font-semibold text-mid">{preview.label}</p>}
           </div>
           {preview.recipients.length > 0 && (

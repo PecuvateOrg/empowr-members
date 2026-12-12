@@ -41,10 +41,13 @@ async function loadTarget(service: Service, audience: Audience): Promise<Target 
     const segment = SEGMENTS.find((s) => s.id === audience.id);
     return segment ? { label: segment.label, startsAt: null } : null;
   }
-  if (audience.type === "offering") {
+  if (["offering", "offering_past", "offering_all"].includes(audience.type)) {
     const { data, error } = await service.from("mem_offerings").select("title").eq("id", audience.id).maybeSingle();
     if (error) throw new Error(`offering read failed: ${error.message}`);
-    return data ? { label: `${data.title as string} (all upcoming dates)`, startsAt: null } : null;
+    const scope = audience.type === "offering_past"
+      ? "previous attendees"
+      : audience.type === "offering_all" ? "upcoming bookings and previous attendees" : "all upcoming dates";
+    return data ? { label: `${data.title as string} (${scope})`, startsAt: null } : null;
   }
   const { data, error } = await service.from("mem_accounts").select("id").eq("id", audience.id).maybeSingle();
   if (error) throw new Error(`account read failed: ${error.message}`);
@@ -68,7 +71,10 @@ export async function prepareAudience(
     const gate = authoriseAudience(role, audience, target.startsAt, now);
     if (!gate.ok) return gate;
 
-    const { data, error } = await service.rpc("mem_message_audience", { p_type: audience.type, p_id: audience.id });
+    const history = audience.type === "offering_past" || audience.type === "offering_all";
+    const { data, error } = history
+      ? await service.rpc("mem_message_offering_history", { p_id: audience.id, p_include_upcoming: audience.type === "offering_all" })
+      : await service.rpc("mem_message_audience", { p_type: audience.type, p_id: audience.id });
     if (error) throw new Error(`audience read failed: ${error.message}`);
     const recipients = ((data ?? []) as { account_id: string; account_name: string; participant_names: string[] }[]).map(
       (r) => ({ accountId: r.account_id, accountName: r.account_name, participantNames: r.participant_names ?? [] })

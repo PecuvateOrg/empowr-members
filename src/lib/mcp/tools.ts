@@ -92,7 +92,7 @@ const sentMessagesInput = z.object({
 
 const previewInput = sendSchema.pick({ audience: true, subject: true, body: true, urgent: true }).extend({
   audience: audienceSchema.describe(
-    "Who to message: {type: 'occurrence', id: <session id from list_sessions>}, or for admins also 'offering', 'account' (id from find_member) or 'segment' (id from list_message_groups)."
+    "Who to message: {type: 'occurrence', id: <session id from list_sessions>}, or for admins 'offering' (upcoming bookings), 'offering_past' (recorded previous attendees), 'offering_all' (both; use an offering id), 'account' (id from find_member) or 'segment' (id from list_message_groups)."
   ),
   urgent: z.boolean().default(false).describe("Marks the message URGENT. Only for same-day changes such as a cancelled session."),
 });
@@ -309,7 +309,7 @@ export const TOOLS: Record<string, Tool> = {
     input: z.object({}),
     run: async () => ({
       segments: SEGMENTS.map((g) => ({ id: g.id, label: g.label, audience_type: "segment" })),
-      offerings: (await listMessageOfferings()).map((o) => ({ id: o.id, title: o.title, audience_type: "offering" })),
+      offerings: (await listMessageOfferings()).map((o) => ({ id: o.id, title: o.title, audience_type: "offering", audience_types: ["offering", "offering_past", "offering_all"] })),
     }),
   },
 
