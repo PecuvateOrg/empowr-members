@@ -31,7 +31,9 @@ export function createMessageStore(service: Service = createServiceClient()): Me
         sender_role: m.senderRole,
         sender_name: m.senderName,
         audience_type: m.audience.type,
-        audience_id: m.audience.id,
+        // A custom audience has no single target: its id is the message's own, its filters are kept.
+        audience_id: m.audience.type === "custom" ? m.id : m.audience.id,
+        audience_filters: m.audience.type === "custom" ? m.audience.filters : null,
         audience_label: m.audienceLabel,
         subject: m.subject,
         body: m.body,

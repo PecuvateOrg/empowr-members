@@ -57,7 +57,7 @@ export default async function AdminMessagesPage() {
                 </div>
                 <p className="mt-1 text-sm text-mid">
                   {m.senderName}
-                  {m.senderRole === "coach" ? " (coach)" : ""} to {m.audienceLabel || "one member"}
+                  {m.senderRole === "coach" ? " (coach)" : ""} to {m.audienceType === "custom" ? `a built group${m.audienceLabel ? ` (${m.audienceLabel})` : ""}` : m.audienceLabel || "one member"}
                 </p>
                 <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold text-black">
                   <span>{m.recipients} {m.recipients === 1 ? "recipient" : "recipients"}</span>

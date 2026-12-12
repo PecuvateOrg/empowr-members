@@ -1,12 +1,33 @@
 // Request shapes for the staff messaging routes. Kept apart from message-core so zod never reaches a
 // client bundle (the composer imports message-core for limits).
 import { z } from "zod";
-import { BODY_MAX, SUBJECT_MAX } from "@/lib/message-core";
+import { BODY_MAX, BOOKING_STATUSES, SUBJECT_MAX } from "@/lib/message-core";
 
-export const audienceSchema = z.object({
-  type: z.enum(["occurrence", "offering", "account", "segment"]),
-  id: z.string().uuid(),
-});
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2026-12-31.");
+const ids = z.array(z.string().uuid()).max(50);
+
+/** Mirrors the keys mem_message_custom_audience reads; unknown keys are refused so a typo never
+ *  silently widens a group. */
+export const customFiltersSchema = z
+  .object({
+    offering_ids: ids.optional(),
+    venue_ids: ids.optional(),
+    from: day.optional(),
+    to: day.optional(),
+    statuses: z.array(z.enum(BOOKING_STATUSES)).min(1, "Choose at least one booking status.").optional(),
+    membership: z.enum(["any", "active", "none"]).optional(),
+    has_credit: z.boolean().optional(),
+    emergency_contact_missing: z.boolean().optional(),
+    not_booked_since: day.optional(),
+    exclude_message_ids: ids.optional(),
+  })
+  .strict()
+  .refine((f) => !f.from || !f.to || f.from <= f.to, "The end date is before the start date.");
+
+export const audienceSchema = z.union([
+  z.object({ type: z.enum(["occurrence", "offering", "account", "segment"]), id: z.string().uuid() }),
+  z.object({ type: z.literal("custom"), filters: customFiltersSchema }),
+]);
 
 // Control characters other than newline/tab have no place in a subject or body (and a CR/LF in a
 // subject is how header injection starts).

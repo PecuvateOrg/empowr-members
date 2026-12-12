@@ -11,9 +11,13 @@ import { useRef, useState } from "react";
 import { Button, FormNotice, Input, Label, Textarea } from "@/components/ui/form";
 import {
   BODY_MAX,
+  BOOKING_STATUSES,
   SEGMENTS,
   SUBJECT_MAX,
+  type Audience,
+  type AudienceFilters,
   type AudienceType,
+  type BookingStatus,
   type OfferingOption,
   type RecipientPreview,
   type SessionOption,
@@ -35,22 +39,80 @@ const TABS: { type: AudienceType; label: string }[] = [
   { type: "offering", label: "A whole offering" },
   { type: "account", label: "One member" },
   { type: "segment", label: "A group" },
+  { type: "custom", label: "Build a group" },
 ];
+
+type Option = { id: string; label: string };
+
+const STATUS_LABELS: Record<BookingStatus, string> = {
+  confirmed: "Booked",
+  attended: "Attended",
+  no_show: "No-show",
+  cancelled: "Cancelled",
+  credited: "Credited",
+  refunded: "Refunded",
+};
+
+const selectClass =
+  "mt-1 w-full rounded-xl border border-line bg-card px-4 py-2.5 text-black focus:border-blue focus:outline-none focus:ring-2 focus:ring-blue-soft";
+
+/** Ticks for a list of ids; nothing ticked means "any". */
+function PickList({ legend, options, value, onChange }: { legend: string; options: Option[]; value: string[]; onChange: (v: string[]) => void }) {
+  return (
+    <fieldset>
+      <legend className="text-sm font-extrabold text-black">{legend}</legend>
+      <div className="mt-1 max-h-44 overflow-y-auto rounded-xl border border-line px-3 py-2">
+        {options.map((o) => (
+          <label key={o.id} className="flex min-h-9 items-center gap-2 text-sm text-black">
+            <input
+              type="checkbox"
+              className="h-4 w-4"
+              checked={value.includes(o.id)}
+              onChange={(e) => onChange(e.target.checked ? [...value, o.id] : value.filter((id) => id !== o.id))}
+            />
+            {o.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Drops empty keys, so the request (and the saved filters) only carries what was chosen. */
+function cleanFilters(f: AudienceFilters): AudienceFilters {
+  const out: AudienceFilters = {};
+  if (f.offering_ids?.length) out.offering_ids = f.offering_ids;
+  if (f.venue_ids?.length) out.venue_ids = f.venue_ids;
+  if (f.from) out.from = f.from;
+  if (f.to) out.to = f.to;
+  out.statuses = f.statuses;
+  if (f.membership && f.membership !== "any") out.membership = f.membership;
+  if (f.has_credit) out.has_credit = true;
+  if (f.emergency_contact_missing) out.emergency_contact_missing = true;
+  if (f.not_booked_since) out.not_booked_since = f.not_booked_since;
+  if (f.exclude_message_ids?.length) out.exclude_message_ids = f.exclude_message_ids;
+  return out;
+}
 
 export function MessageComposer({
   role,
   sessions,
   offerings = [],
+  venues = [],
+  recentMessages = [],
   logHref,
 }: {
   role: "admin" | "coach";
   sessions: SessionOption[];
   offerings?: OfferingOption[];
+  venues?: { id: string; name: string }[];
+  recentMessages?: Option[];
   /** Where the sent log lives (admin only). */
   logHref?: string;
 }) {
   const [audienceType, setAudienceType] = useState<AudienceType>("occurrence");
   const [audienceId, setAudienceId] = useState("");
+  const [filters, setFilters] = useState<AudienceFilters>({ statuses: ["confirmed", "attended"], membership: "any" });
   const [memberQuery, setMemberQuery] = useState("");
   const [memberHits, setMemberHits] = useState<MemberHit[]>([]);
   const [memberName, setMemberName] = useState("");
@@ -72,7 +134,14 @@ export function MessageComposer({
     reset();
   };
 
-  const ready = audienceId !== "" && subject.trim() !== "" && body.trim() !== "";
+  const setFilter = <K extends keyof AudienceFilters>(key: K, value: AudienceFilters[K]) => {
+    setFilters((f) => ({ ...f, [key]: value }));
+    reset();
+  };
+  const audience = (): Audience =>
+    audienceType === "custom" ? { type: "custom", filters: cleanFilters(filters) } : { type: audienceType, id: audienceId };
+  const audienceChosen = audienceType === "custom" ? (filters.statuses?.length ?? 0) > 0 : audienceId !== "";
+  const ready = audienceChosen && subject.trim() !== "" && body.trim() !== "";
 
   async function searchMembers(event: React.FormEvent) {
     event.preventDefault();
@@ -99,7 +168,7 @@ export function MessageComposer({
       const response = await fetch("/api/admin/messages/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ audience: { type: audienceType, id: audienceId } }),
+        body: JSON.stringify({ audience: audience() }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Could not check who this reaches.");
@@ -121,7 +190,7 @@ export function MessageComposer({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          audience: { type: audienceType, id: audienceId },
+          audience: audience(),
           subject,
           body,
           urgent,
@@ -252,6 +321,72 @@ export function MessageComposer({
               <option key={s.id} value={s.id}>{s.label}</option>
             ))}
           </select>
+        </div>
+      )}
+
+      {audienceType === "custom" && (
+        <div className="space-y-5 rounded-2xl border border-line bg-card p-5">
+          <p className="text-sm font-semibold text-mid">
+            Reaches families with a booking that matches every choice below. Leave a list unticked for any. Check
+            who it reaches before sending.
+          </p>
+          <fieldset>
+            <legend className="text-sm font-extrabold text-black">Booking status</legend>
+            <div className="mt-1 flex flex-wrap gap-x-5">
+              {BOOKING_STATUSES.map((s) => (
+                <label key={s} className="flex min-h-11 items-center gap-2 text-sm text-black">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4"
+                    checked={filters.statuses?.includes(s) ?? false}
+                    onChange={(e) =>
+                      setFilter("statuses", e.target.checked ? [...(filters.statuses ?? []), s] : (filters.statuses ?? []).filter((x) => x !== s))
+                    }
+                  />
+                  {STATUS_LABELS[s]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <PickList legend="Offerings" options={offerings.map((o) => ({ id: o.id, label: o.title }))} value={filters.offering_ids ?? []} onChange={(v) => setFilter("offering_ids", v)} />
+          {venues.length > 1 && (
+            <PickList legend="Venues" options={venues.map((v) => ({ id: v.id, label: v.name }))} value={filters.venue_ids ?? []} onChange={(v) => setFilter("venue_ids", v)} />
+          )}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="msg-from">Session from (optional)</Label>
+              <Input id="msg-from" type="date" value={filters.from ?? ""} onChange={(e) => setFilter("from", e.target.value)} className="mt-1" />
+            </div>
+            <div>
+              <Label htmlFor="msg-to">Session to (optional)</Label>
+              <Input id="msg-to" type="date" value={filters.to ?? ""} onChange={(e) => setFilter("to", e.target.value)} className="mt-1" />
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="msg-membership">Membership</Label>
+              <select id="msg-membership" value={filters.membership ?? "any"} onChange={(e) => setFilter("membership", e.target.value as AudienceFilters["membership"])} className={selectClass}>
+                <option value="any">Members and non-members</option>
+                <option value="active">Active members only</option>
+                <option value="none">Not members</option>
+              </select>
+            </div>
+            <div>
+              <Label htmlFor="msg-since">Nothing booked since (optional)</Label>
+              <Input id="msg-since" type="date" value={filters.not_booked_since ?? ""} onChange={(e) => setFilter("not_booked_since", e.target.value)} className="mt-1" />
+            </div>
+          </div>
+          <label className="flex min-h-11 items-center gap-3 text-sm font-bold text-black">
+            <input type="checkbox" className="h-5 w-5" checked={filters.has_credit ?? false} onChange={(e) => setFilter("has_credit", e.target.checked)} />
+            Only families holding unspent credit
+          </label>
+          <label className="flex min-h-11 items-center gap-3 text-sm font-bold text-black">
+            <input type="checkbox" className="h-5 w-5" checked={filters.emergency_contact_missing ?? false} onChange={(e) => setFilter("emergency_contact_missing", e.target.checked)} />
+            Only skaters with no emergency contact relationship
+          </label>
+          {recentMessages.length > 0 && (
+            <PickList legend="Leave out families who already got" options={recentMessages} value={filters.exclude_message_ids ?? []} onChange={(v) => setFilter("exclude_message_ids", v)} />
+          )}
         </div>
       )}
 

@@ -37,6 +37,28 @@ export async function listMessageOfferings(): Promise<OfferingOption[]> {
   return (data ?? []) as OfferingOption[];
 }
 
+export type VenueOption = { id: string; name: string };
+
+export async function listMessageVenues(): Promise<VenueOption[]> {
+  const { data, error } = await createServiceClient().from("mem_venues").select("id, name").order("name");
+  if (error) throw new Error(`venues read failed: ${error.message}`);
+  return (data ?? []) as VenueOption[];
+}
+
+/** Recent sends, for "leave out families who already got this". */
+export async function listRecentMessageOptions(limit = 30): Promise<{ id: string; label: string }[]> {
+  const { data, error } = await createServiceClient()
+    .from("mem_messages")
+    .select("id, subject, created_at")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(`recent messages read failed: ${error.message}`);
+  return (data ?? []).map((m) => ({
+    id: m.id as string,
+    label: `${new Date(m.created_at as string).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Europe/London" })} - ${m.subject as string}`,
+  }));
+}
+
 export type SentMessage = {
   id: string;
   createdAt: string;

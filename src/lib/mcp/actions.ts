@@ -3,6 +3,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import type { McpCaller } from "@/lib/mcp/auth";
+import type { Audience } from "@/lib/message-core";
 import { createServiceClient } from "@/lib/supabase/service";
 
 export const PREVIEW_TTL_MINUTES = 10;
@@ -18,9 +19,14 @@ export const MAX_REFUND_PENCE = 50_000;
 export const MAX_CREDIT_PENCE = 20_000;
 
 /** Binds a preview to exactly what was previewed, so a send cannot swap the text after the fact. */
-export function messageFingerprint(m: { audience: { type: string; id: string }; subject: string; body: string; urgent: boolean }): string {
+export function messageFingerprint(m: { audience: Audience; subject: string; body: string; urgent: boolean }): string {
+  // Filters come back from jsonb with their keys reordered, so they are hashed in sorted key order.
+  const target =
+    m.audience.type === "custom"
+      ? Object.fromEntries(Object.entries(m.audience.filters).sort(([a], [b]) => a.localeCompare(b)))
+      : m.audience.id;
   return createHash("sha256")
-    .update(JSON.stringify([m.audience.type, m.audience.id, m.subject, m.body, m.urgent]))
+    .update(JSON.stringify([m.audience.type, target, m.subject, m.body, m.urgent]))
     .digest("hex");
 }
 

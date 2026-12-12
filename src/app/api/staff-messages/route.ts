@@ -85,7 +85,7 @@ export async function POST(request: NextRequest) {
         from: identity.from,
         signOff: identity.signOff,
         audience: input.audience,
-        audienceLabel: prepared.label,
+        audienceLabel: prepared.familyLabel,
         subject: input.subject,
         body: input.body,
         urgent: input.urgent,

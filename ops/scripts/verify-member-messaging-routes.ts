@@ -42,6 +42,11 @@ mock.module("@/lib/supabase/service", {
             filters[column] = value;
             return builder;
           },
+          // Custom-audience labels read offering/venue names by id list.
+          in: async (_column: string, ids: string[]) => ({
+            data: ids.map((id) => ({ id, title: "Roller Quad Camp", name: "Hall" })),
+            error: null,
+          }),
           maybeSingle: async () => {
             if (table === "mem_accounts" && "user_id" in filters) {
               return { data: accountName === null ? null : { name: accountName }, error: null };
@@ -217,4 +222,31 @@ test("bad input is refused: empty subject, multi-line subject, oversize body, mi
     assert.equal((await post(sendRoute, sendBody(aud, over))).status, 400, JSON.stringify(over).slice(0, 40));
   }
   assert.equal(sent.length, 0);
+});
+
+test("coach cannot reach a CUSTOM group: 403, no recipients read, nothing sent", async () => {
+  const audience = { type: "custom", filters: { statuses: ["attended"] } };
+  assert.equal((await post(previewRoute, { audience })).status, 403);
+  assert.equal((await post(sendRoute, sendBody(audience))).status, 403);
+  assert.equal(rpcCalls.length, 0);
+  assert.equal(sent.length, 0);
+});
+
+test("a custom group with an unknown filter is refused before anything is read", async () => {
+  staff = { id: "admin-user", email: "admin@empowrcic.org" };
+  const res = await post(previewRoute, { audience: { type: "custom", filters: { everyone: true } } });
+  assert.equal(res.status, 400);
+  assert.equal(rpcCalls.length, 0);
+});
+
+test("admin custom group: resolved by the custom function; staff see the filters, families only the offering", async () => {
+  staff = { id: "admin-user", email: "admin@empowrcic.org" };
+  const filters = { offering_ids: [OFFERING], statuses: ["attended"], not_booked_since: "2026-11-01" };
+  const preview = await (await post(previewRoute, { audience: { type: "custom", filters } })).json();
+  assert.deepEqual(rpcCalls, ["mem_message_custom_audience"]);
+  assert.match(preview.label, /attended on Roller Quad Camp; nothing booked since 1 Nov 2026/);
+  assert.equal(preview.summary, "2 families, 3 skaters");
+  const res = await post(sendRoute, sendBody({ type: "custom", filters }));
+  assert.equal(res.status, 201);
+  assert.equal(sent[0].message.audienceLabel, "Roller Quad Camp", "the filters never reach families");
 });
