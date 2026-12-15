@@ -1,8 +1,11 @@
 -- Apply before deploying the new offering audience choices.
 -- Keep the existing resolver untouched for existing callers and fixed segments.
+begin;
+
+-- Keep every type the live check allows ('custom' included), plus the two new ones.
 alter table public.mem_messages drop constraint mem_messages_audience_type_check;
 alter table public.mem_messages add constraint mem_messages_audience_type_check
-  check (audience_type in ('occurrence', 'offering', 'offering_past', 'offering_all', 'account', 'segment'));
+  check (audience_type in ('occurrence', 'offering', 'offering_past', 'offering_all', 'account', 'segment', 'custom'));
 
 create or replace function public.mem_message_offering_history(p_id uuid, p_include_upcoming boolean)
 returns table(account_id uuid, account_name text, participant_names text[])
@@ -38,3 +41,5 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke execute on function public.mem_message_offering_history(uuid, boolean) from public, anon, authenticated;
 grant execute on function public.mem_message_offering_history(uuid, boolean) to service_role;
+
+commit;
