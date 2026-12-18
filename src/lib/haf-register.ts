@@ -1,8 +1,10 @@
 import "server-only";
-import { getAuthedCheckinStaff } from "@/lib/admin";
 
 /** Signed external register URLs are private runtime configuration, not public links. */
-export async function getHafRegisterUrl(): Promise<string | null> {
+export function getHafRegisterUrlForOccurrence(occurrenceId: string): string | null {
+  // The caller supplies the occurrence from an active, server-validated ECCP grant.
+  const allowed = (process.env.MEMBERS_HAF_REGISTER_OCCURRENCE_IDS ?? "").split(",").map(id => id.trim());
+  if (!occurrenceId || !allowed.includes(occurrenceId)) return null;
   const configured = process.env.MEMBERS_HAF_REGISTER_URL?.trim();
   if (!configured) return null;
 
@@ -16,8 +18,6 @@ export async function getHafRegisterUrl(): Promise<string | null> {
       !url.searchParams.get("signature")
     ) return null;
 
-    // Check explicitly here, not just in a layout: a signed URL is sensitive.
-    if (!(await getAuthedCheckinStaff())) return null;
     return url.toString();
   } catch {
     // Never log the signed URL, including on malformed configuration.

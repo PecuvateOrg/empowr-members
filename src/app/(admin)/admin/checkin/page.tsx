@@ -1,4 +1,3 @@
-import { HafRegisterShortcut } from "@/components/admin/HafRegisterShortcut";
 import { FoundationCheckinSessions } from "@/components/admin/FoundationCheckinSessions";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -60,8 +59,6 @@ export default async function CheckinIndexPage() {
           directly. Or open a register below to mark people attended by hand.
         </p>
       </div>
-
-      <HafRegisterShortcut />
 
       <FoundationCheckinSessions registerBase="/admin/registers/run" />
 

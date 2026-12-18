@@ -1,10 +1,6 @@
 import { ClipboardList, ExternalLink } from "lucide-react";
-import { getHafRegisterUrl } from "@/lib/haf-register";
 
-export async function HafRegisterShortcut() {
-  const url = await getHafRegisterUrl();
-  if (!url) return null;
-
+export function HafRegisterShortcut({ url }: { url: string }) {
   return (
     <a
       href={url}
@@ -16,7 +12,7 @@ export async function HafRegisterShortcut() {
       <span className="flex-1">
         HAF Camp Register
         <span className="block text-sm font-semibold text-mid">
-          Holiday Activities · opens in a new tab
+          Holiday Activities · select your camp date
         </span>
       </span>
       <ExternalLink className="h-4 w-4 shrink-0 text-blue" aria-hidden />

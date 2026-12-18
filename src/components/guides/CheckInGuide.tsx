@@ -92,8 +92,8 @@ export function CheckInGuide({ backHref, backLabel }: { backHref: string; backLa
         </p>
         <h3>HAF camp</h3>
         <p>
-          When available, tap <strong>HAF Camp Register</strong> on Check in to
-          open the official Holiday Activities register in a new tab. HAF
+          When available, tap <strong>HAF Camp Register</strong> on the assigned ECCP camp register to
+          open the official Holiday Activities register and select the camp date. HAF
           attendance is recorded there, separately from Members. Do not share
           the signed link outside authorised staff.
         </p>

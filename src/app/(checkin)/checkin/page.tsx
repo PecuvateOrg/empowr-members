@@ -1,4 +1,3 @@
-import { HafRegisterShortcut } from "@/components/admin/HafRegisterShortcut";
 import { FoundationCheckinSessions } from "@/components/admin/FoundationCheckinSessions";
 import { PrivateBookingsUpcoming } from "@/components/admin/PrivateBookingsUpcoming";
 import type { Metadata } from "next";
@@ -68,8 +67,6 @@ export default async function CheckinIndexPage() {
       >
         <Mail className="h-5 w-5 text-blue" aria-hidden /> Message the families on a session
       </Link>
-
-      <HafRegisterShortcut />
 
       <FoundationCheckinSessions registerBase="/checkin/registers/run" />
 
