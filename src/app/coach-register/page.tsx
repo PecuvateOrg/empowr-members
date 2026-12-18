@@ -3,6 +3,8 @@ import { CheckInGuide } from "@/components/guides/CheckInGuide";
 import { currentEccpRegister } from "@/lib/eccp-register";
 import { ECCP_ORIGIN } from "@/lib/eccp-register-rules";
 import { getRegister } from "@/lib/admin-data";
+import { HafRegisterShortcut } from "@/components/admin/HafRegisterShortcut";
+import { getHafRegisterUrlForOccurrence } from "@/lib/haf-register";
 import { RegisterView } from "@/components/admin/RegisterView";
 import { FoundationRegisterView } from "@/components/admin/FoundationRegisterView";
 import { PrivateRegisterView } from "@/components/admin/PrivateRegisterView";
@@ -32,6 +34,9 @@ export default async function CoachRegisterPage({ searchParams }: { searchParams
 // Coaches see internal notes (safeguarding, no photo or video) read-only, scoped to the grant's session.
 async function occurrenceView(source: { kind: "occurrence"; id: string }, back: string) {
   const register = await getRegister(source.id);
-  return register ? <RegisterView canReleaseHolds={false} allowWalkIns={false} register={register} backHref={back} backLabel="My Shifts" guideHref="/coach-register?guide=1" notesCoachSource={source} />
-    : <p role="alert" className="p-6">The register is unavailable. Return to My Shifts and try again.</p>;
+  const hafUrl = register ? getHafRegisterUrlForOccurrence(source.id) : null;
+  return register ? <>
+    {hafUrl && <div className="mx-auto w-full max-w-4xl px-4 pt-4"><HafRegisterShortcut url={hafUrl} /></div>}
+    <RegisterView canReleaseHolds={false} allowWalkIns={false} register={register} backHref={back} backLabel="My Shifts" guideHref="/coach-register?guide=1" notesCoachSource={source} />
+    </> : <p role="alert" className="p-6">The register is unavailable. Return to My Shifts and try again.</p>;
 }

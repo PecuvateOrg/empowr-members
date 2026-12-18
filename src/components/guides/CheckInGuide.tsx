@@ -90,6 +90,13 @@ export function CheckInGuide({ backHref, backLabel }: { backHref: string; backLa
           to come than the room holds. Run the session, then tell the office the
           same day so sales can be stopped.
         </p>
+        <h3>HAF camp</h3>
+        <p>
+          When available, tap <strong>HAF Camp Register</strong> on the assigned ECCP camp register to
+          open the official Holiday Activities register and select the camp date. HAF
+          attendance is recorded there, separately from Members. Do not share
+          the signed link outside authorised staff.
+        </p>
         <h3>Courses and camps</h3>
         <ul>
           <li>
