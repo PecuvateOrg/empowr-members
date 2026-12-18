@@ -248,6 +248,35 @@ export default async function BookingsPage() {
         </div>
       </div>
 
+      <section aria-labelledby="book-private-heading" className="rounded-2xl bg-card p-6 shadow-sm">
+        <h2 id="book-private-heading" className="text-xl font-extrabold text-black">
+          Book a private session
+        </h2>
+        <p className="mt-1 text-sm text-mid">
+          Choose one-to-one coaching, a private group session or a birthday party.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <Link
+            href="/private-bookings?type=one"
+            className="inline-flex rounded-full border border-line px-5 py-3 text-sm font-extrabold text-black transition-colors hover:text-blue"
+          >
+            One-to-one coaching
+          </Link>
+          <Link
+            href="/private-bookings?type=group"
+            className="inline-flex rounded-full border border-line px-5 py-3 text-sm font-extrabold text-black transition-colors hover:text-blue"
+          >
+            Private group booking
+          </Link>
+          <Link
+            href="/private-bookings?type=party"
+            className="inline-flex rounded-full border border-line px-5 py-3 text-sm font-extrabold text-black transition-colors hover:text-blue"
+          >
+            Private birthday party
+          </Link>
+        </div>
+      </section>
+
       <BookAgain items={bookAgain} />
 
       {privateBookings.length > 0 && (
