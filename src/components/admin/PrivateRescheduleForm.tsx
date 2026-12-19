@@ -17,9 +17,11 @@ export type RescheduleHold = { id: string; starts_at: string; ends_at: string; n
 export function PrivateRescheduleButton({
   booking,
   holds,
+  originalStarted,
 }: {
   booking: { id: string; kind: string; starts_at: string; ends_at: string; hasHost: boolean };
   holds: RescheduleHold[];
+  originalStarted: boolean;
 }) {
   const router = useRouter();
   const hours = Math.round((Date.parse(booking.ends_at) - Date.parse(booking.starts_at)) / 3600000);
@@ -36,6 +38,7 @@ export function PrivateRescheduleButton({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
+  const keepOldSlotClosed = !originalStarted && blockOld;
   const newStart = date ? londonSlotIso(date, hour as 15 | 16) : null;
   const newEnd = newStart ? new Date(Date.parse(newStart) + hours * 3600000).toISOString() : null;
   // Only holds that overlap the chosen time can be replaced.
@@ -57,8 +60,8 @@ export function PrivateRescheduleButton({
           new_starts_at: newStart,
           reason: reason.trim(),
           replace_block_id: chosenHold || null,
-          block_old_slot: blockOld,
-          ...(blockOld ? { old_slot_note: oldNote.trim() } : {}),
+          block_old_slot: keepOldSlotClosed,
+          ...(keepOldSlotClosed ? { old_slot_note: oldNote.trim() } : {}),
           notify_host: booking.hasHost && notify,
         }),
       });
@@ -97,6 +100,9 @@ export function PrivateRescheduleButton({
       <p className="font-bold text-black">
         Move this booking. Its invite link, payment and registered guests stay as they are.
       </p>
+      {originalStarted && (
+        <p className="text-mid">Only move a past lesson if it did not take place. A booking with anyone checked in cannot be moved.</p>
+      )}
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 font-bold text-mid">
           New Saturday
@@ -131,11 +137,13 @@ export function PrivateRescheduleButton({
         Reason (staff only)
         <input required minLength={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} className={input} />
       </label>
-      <label className="flex items-center gap-2 font-bold text-mid">
-        <input type="checkbox" checked={blockOld} onChange={(e) => setBlockOld(e.target.checked)} />
-        Keep the old time closed (for example, the venue is shut)
-      </label>
-      {blockOld && (
+      {!originalStarted && (
+        <label className="flex items-center gap-2 font-bold text-mid">
+          <input type="checkbox" checked={blockOld} onChange={(e) => setBlockOld(e.target.checked)} />
+          Keep the old time closed (for example, the venue is shut)
+        </label>
+      )}
+      {keepOldSlotClosed && (
         <label className="flex flex-col gap-1 font-bold text-mid">
           Why the old time stays closed (staff only)
           <input required minLength={3} maxLength={300} value={oldNote} onChange={(e) => setOldNote(e.target.value)} className={input} />

@@ -133,6 +133,8 @@ Birthday bookings entered manually get the same invitation and preparation flow.
 
 Add a Private bookings filter to admin check-in, with date and type filters: Birthday party, 1-to-1 and Group coaching. Include both online and manually entered bookings.
 
+Authorised Members admins can reschedule a confirmed private coaching booking to a valid future slot, including after the original start time if no participant was checked in. Record a staff-only reason; preserve the original booking ID, host, payment, participants, waivers and gear choices. Recheck destination availability, keep the original date/time in the reschedule history, and optionally notify the host. Do not create a hold on an original time that has already started. Member self-service and the after-start rule for birthday and custom bookings remain unchanged.
+
 Opening a booking shows host, type, date/time, searchable guest list, membership/waiver readiness, checked-in totals and equipment quantities at a glance. Search its attendees by child name. If missing, search the wider member database, identify the correct profile, check waiver status and add it without duplicating membership. Do not silently exceed paid capacity.
 
 Covered attendees check in without payment. Keep the separate £20 pay-on-the-door option following the existing cashless flow: payment must succeed before check-in. Confirm which extra attendees this option applies to and how it increases capacity. Allow undoing an accidental check-in without treating it as a payment refund.
