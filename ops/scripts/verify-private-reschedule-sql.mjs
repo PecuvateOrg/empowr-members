@@ -1,4 +1,4 @@
-// Fixture integration test for ops/sql/admin-reschedule-private-booking.sql.
+// Fixture integration test for the private-booking reschedule SQL and its follow-up.
 // Uses the repository's original private-booking schema; the maintainer's
 // current-schema dry run is also required before applying.
 import { PGlite } from '@electric-sql/pglite';
@@ -20,6 +20,7 @@ try {
   const original = readFileSync(new URL('../../planning/architecture/private-bookings-schema.sql', import.meta.url), 'utf8');
   await db.exec(original.slice(0, original.indexOf('create function public.mem_block_private_slot')));
   await db.exec(readFileSync(new URL('../sql/admin-reschedule-private-booking.sql', import.meta.url), 'utf8'));
+  await db.exec(readFileSync(new URL('../sql/admin-reschedule-past-private-coaching.sql', import.meta.url), 'utf8'));
 
   const one = async (sql, args = []) => (await db.query(sql, args)).rows[0];
   const scalar = async (sql, args = []) => Object.values(await one(sql, args))[0];
@@ -30,7 +31,7 @@ try {
   const other = await scalar('insert into mem_accounts default values returning id');
   const guest = await scalar('insert into mem_participants(account_id) values($1) returning id', [host]);
   const staff = await scalar("insert into auth.users values('00000000-0000-4000-8000-000000000001') returning id");
-  await db.query("insert into mem_private_booking_types(kind,title,unit_price_pence,min_places,max_places,venue_id,active) values('birthday','Party',2000,10,80,$1,true),('coaching_one','One',4000,1,1,$1,true)", [venue]);
+  await db.query("insert into mem_private_booking_types(kind,title,unit_price_pence,min_places,max_places,venue_id,active) values('birthday','Party',2000,10,80,$1,true),('coaching_one','One',4000,1,1,$1,true),('coaching_group','Group',2000,3,80,$1,true)", [venue]);
 
   // Saturdays 3pm London, 3, 4, 5 and 6 weeks out.
   const sat = async (weeks, hour = 15) => scalar(
@@ -109,6 +110,35 @@ try {
   // --- Coaching: cannot move onto 4pm on the strength of its own 3pm ------
   const coach = await book('coaching_one', await sat(7), 1, other);
   await fails(move(coach.id, coach.starts_at, await sat(7, 16)), 'mem_private_second_hour_locked');
+
+  // --- Unused coaching can move after its original date; money and registrations stay attached.
+  for (const [kind, oldWeek, newWeek, hours] of [
+    ['coaching_one', -3, 8, 1],
+    ['coaching_group', -2, 9, 2],
+  ]) {
+    const original = await book(kind, await sat(oldWeek), hours, host);
+    const place = await one("insert into mem_private_booking_places(private_booking_id,account_id,participant_id,equipment,hire_size) values($1,$2,$3,'hire','UK4-UK7') returning *", [original.id, host, guest]);
+    await fails(move(original.id, original.starts_at, await sat(-6)), 'mem_private_in_past');
+    const destination = await sat(newWeek);
+    const targetHold = await block(destination, hours);
+    const result = await move(original.id, original.starts_at, destination, { hold: targetHold.id, blockOld: true, note: 'Venue closure' });
+    const after = await row(original.id);
+    for (const k of ['id', 'kind', 'status', 'host_account_id', 'price_pence', 'hire_pence', 'stripe_checkout_session_id', 'stripe_payment_intent_id', 'invite_token']) {
+      assert.deepEqual(after[k], original[k], `${kind}: ${k} preserved`);
+    }
+    assert.equal(Date.parse(after.starts_at), Date.parse(destination));
+    assert.equal(Date.parse(after.ends_at) - Date.parse(after.starts_at), hours * 3600000);
+    assert.equal(Date.parse(result.old_starts_at), Date.parse(original.starts_at), 'original date audited');
+    assert.equal(result.old_slot_block_id, null, 'no redundant hold on a past time');
+    assert.equal((await row(targetHold.id)).status, 'cancelled', 'selected destination hold replaced');
+    assert.deepEqual(await one('select * from mem_private_booking_places where private_booking_id=$1', [original.id]), place, 'registration and hire size retained');
+  }
+  const attended = await book('coaching_one', await sat(-4), 1, other);
+  await db.query('insert into mem_private_booking_places(private_booking_id,account_id,participant_id,checked_in_at) values($1,$2,$3,now())', [attended.id, host, guest]);
+  await fails(move(attended.id, attended.starts_at, await sat(10)), 'mem_private_reschedule_started');
+  assert.equal(Date.parse((await row(attended.id)).starts_at), Date.parse(attended.starts_at));
+  const pastBirthday = await book('birthday', await sat(-5), 2, host);
+  await fails(move(pastBirthday.id, pastBirthday.starts_at, await sat(10)), 'mem_private_reschedule_started');
 
   // --- Refusals ---------------------------------------------------------------
   await fails(move(hold2.id, hold2.starts_at, a), 'mem_private_reschedule_not_allowed');

@@ -44,7 +44,7 @@ const RESCHEDULE_ERRORS: Record<string, { status: number; message: string }> = {
   mem_private_reschedule_same_time: { status: 400, message: "Choose a different time from the current one." },
   mem_private_reschedule_started: {
     status: 409,
-    message: "This booking has started or has guests checked in, so it can no longer be moved.",
+    message: "Bookings with check-ins can’t be moved. After the start time, only coaching bookings without check-ins can be moved.",
   },
   mem_private_reschedule_not_allowed: { status: 409, message: "Only confirmed bookings can be moved." },
   mem_private_reschedule_bad_hold: {
