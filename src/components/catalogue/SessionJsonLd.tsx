@@ -5,6 +5,7 @@ import type {
   OfferingType,
   Venue,
 } from "@/lib/catalogue";
+import { districts, placeFor } from "@/lib/venue-place";
 
 // schema.org Event markup for one session page's upcoming dates, so search
 // engines and AI answers can read what is on, when, where and for how much
@@ -22,13 +23,7 @@ const SCHEMA_TYPE: Record<OfferingType, string> = {
 
 const MAX_EVENTS = 6;
 
-function place(venue: Venue | null) {
-  if (!venue) return undefined;
-  const address = [venue.address, venue.postcode].filter(Boolean).join(", ");
-  return { "@type": "Place", name: venue.name, address: address || venue.name };
-}
-
-export function SessionJsonLd({
+export async function SessionJsonLd({
   offering,
   occurrences,
   courseRuns,
@@ -54,11 +49,19 @@ export function SessionJsonLd({
     url,
   });
 
+  const today = new Date(now).toISOString().slice(0, 10);
+  const runs = courseRuns.filter((run) => run.starts_on && run.starts_on >= today).slice(0, MAX_EVENTS);
+  const dates = occurrences.filter((o) => Date.parse(o.starts_at) > now).slice(0, MAX_EVENTS);
+  const venues: (Venue | null)[] =
+    offering.enrolment_scope === "per_run"
+      ? runs.map((r) => r.venue ?? offering.venue)
+      : dates.map((o) => o.venue ?? offering.venue);
+  const area = await districts(venues.map((v) => v?.postcode ?? null));
+  const place = (venue: Venue | null) => (venue ? placeFor(venue, area) : undefined);
+
   const events =
     offering.enrolment_scope === "per_run"
-      ? courseRuns
-          .filter((run) => run.starts_on && run.starts_on >= new Date(now).toISOString().slice(0, 10))
-          .slice(0, MAX_EVENTS)
+      ? runs
           .map((run) => ({
             ...base,
             name: `${offering.title} — ${run.label}`,
@@ -67,9 +70,7 @@ export function SessionJsonLd({
             location: place(run.venue ?? offering.venue),
             offers: offer(run.price_pence ?? offering.price_pence),
           }))
-      : occurrences
-          .filter((o) => Date.parse(o.starts_at) > now)
-          .slice(0, MAX_EVENTS)
+      : dates
           .map((o) => ({
             ...base,
             name: offering.title,
