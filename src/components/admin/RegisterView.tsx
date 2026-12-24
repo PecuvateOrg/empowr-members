@@ -209,7 +209,7 @@ export async function RegisterView({
       )}
 
       {allowWalkIns && <WalkInPanel
-        occurrenceId={register.id}
+        target={{ occurrenceId: register.id }}
         offeringTitle={register.offering?.title ?? "this session"}
         walkInPricePence={register.offering?.walk_in_price_pence ?? null}
         sessionOver={new Date(register.ends_at) <= new Date()}

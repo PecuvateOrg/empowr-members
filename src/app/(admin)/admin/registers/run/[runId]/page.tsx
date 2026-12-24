@@ -24,7 +24,7 @@ export default async function CourseRunRegisterPage({
   if (date && !dates.includes(date)) notFound();
   const selected = date ?? dates.find((day) => day >= londonToday()) ?? dates.at(-1);
   if (run.offeringSlug === "beginners-foundation" && selected) {
-    return <FoundationRegisterView runId={runId} date={selected} backHref="/admin/checkin" />;
+    return <FoundationRegisterView runId={runId} date={selected} backHref="/admin/checkin" allowWalkIns />;
   }
   return <CourseRollView key={selected} run={run} dates={dates} selected={selected} backHref="/admin/checkin" />;
 }

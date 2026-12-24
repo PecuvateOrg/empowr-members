@@ -24,6 +24,6 @@ export default async function FoundationRegisterPage({
     date ?? dates.find((day) => day >= londonToday()) ?? dates.at(-1);
   if (!selected) notFound();
   return (
-    <FoundationRegisterView runId={runId} date={selected} backHref="/checkin" />
+    <FoundationRegisterView runId={runId} date={selected} backHref="/checkin" allowWalkIns />
   );
 }

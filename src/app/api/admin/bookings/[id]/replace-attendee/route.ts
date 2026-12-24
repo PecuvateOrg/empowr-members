@@ -46,7 +46,7 @@ export async function GET(request: Request, { params }: Params) {
     if (!eligible(booking)) return NextResponse.json({ error: "Only date bookings for sessions that have started can be corrected. Subscription and course places cannot be replaced." }, { status: 409 });
     const q = (new URL(request.url).searchParams.get("q") ?? "").trim();
     const candidates = q.length >= 2 && q.length <= 100
-      ? await searchWalkInCandidates(q, booking.occurrence_id!) : [];
+      ? await searchWalkInCandidates(q, { occurrenceId: booking.occurrence_id! }) : [];
     return NextResponse.json({ original_participant_id: booking.participant_id,
       results: candidates.filter(p => p.id !== booking.participant_id).map(p => ({
         id: p.id, name: p.name, accountName: p.accountName, ageEligible: p.ageEligible,

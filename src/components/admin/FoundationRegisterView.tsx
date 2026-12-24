@@ -4,10 +4,12 @@ import { ArrowLeft } from "lucide-react";
 import { getFoundationCheckinRegister } from "@/lib/foundation-checkin";
 import {
   canCheckInCourseDate,
+  canWalkInToCourseDate,
   foundationSessionDates,
 } from "@/lib/course-attendance";
 import { formatDate } from "@/lib/format";
 import { RegisterBookingRow } from "@/components/admin/RegisterBookingRow";
+import { WalkInPanel } from "@/components/admin/WalkInPanel";
 
 import { courseNotesScope, loadInternalBookingNotes, type CoachNotesSource } from "@/lib/internal-booking-notes";
 import { InternalBookingNotes, InternalNotesUnavailable } from "@/components/admin/InternalBookingNotes";
@@ -17,12 +19,15 @@ export async function FoundationRegisterView({
   date,
   backHref,
   fixedDate = false,
+  allowWalkIns = false,
   notesCoachSource,
 }: {
   runId: string;
   date: string;
   backHref: string;
   fixedDate?: boolean;
+  /** Members staff only: walk-ins search all members and charge their accounts. */
+  allowWalkIns?: boolean;
   notesCoachSource?: CoachNotesSource;
 }) {
   const register = await getFoundationCheckinRegister(runId, date, fixedDate);
@@ -31,6 +36,7 @@ export async function FoundationRegisterView({
   const scope = courseNotesScope(runId, date);
   const notes = await loadInternalBookingNotes(scope, run.bookings.map((b) => b.participant?.id), notesCoachSource);
   const allowCheckin = canCheckInCourseDate(date);
+  const dates = foundationSessionDates(run);
   return (
     <main className="mx-auto max-w-4xl space-y-6 px-4 py-10 sm:px-6">
       <Link
@@ -61,7 +67,7 @@ export async function FoundationRegisterView({
         </p>
       </div>
       {!fixedDate && <nav aria-label="Course session dates" className="flex flex-wrap gap-2">
-        {foundationSessionDates(run).map((sessionDate) => (
+        {dates.map((sessionDate) => (
           <Link
             key={sessionDate}
             href={`?date=${sessionDate}`}
@@ -116,6 +122,16 @@ export async function FoundationRegisterView({
             </tbody>
           </table>
         </div>
+      )}
+      {allowWalkIns && (
+        <WalkInPanel
+          key={date}
+          target={{ courseRunId: runId, sessionDate: date, weeks: dates.length, weeksGone: dates.indexOf(date) }}
+          offeringTitle={run.offeringTitle}
+          walkInPricePence={run.walkInPricePence}
+          sessionOver={!canWalkInToCourseDate(run, date)}
+          skateHireNotReserved={run.offersSkateHire}
+        />
       )}
     </main>
   );

@@ -55,16 +55,28 @@ type PaymentHandoff = {
  * participant's stored travel method and call that a parent's answer.
  */
 export function WalkInPanel({
-  occurrenceId,
+  target,
   offeringTitle,
   walkInPricePence,
   sessionOver,
+  skateHireNotReserved = false,
 }: {
-  occurrenceId: string;
+  /** One session, or a course sold as its whole block from one date's register. */
+  target:
+    | { occurrenceId: string }
+    | { courseRunId: string; sessionDate: string; weeks: number; weeksGone: number };
   offeringTitle: string;
   walkInPricePence: number | null;
   sessionOver: boolean;
+  /** The online form reserves a hire size; the door does not. */
+  skateHireNotReserved?: boolean;
 }) {
+  const course = "courseRunId" in target ? target : null;
+  const noun = course ? "course" : "session";
+  const priceLabel = `${formatPrice(walkInPricePence ?? 0)} ${course ? "for the whole course" : "at the door"}`;
+  const targetFields: Record<string, string> = "courseRunId" in target
+    ? { course_run_id: target.courseRunId, session_date: target.sessionDate }
+    : { occurrence_id: target.occurrenceId };
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -105,9 +117,10 @@ export function WalkInPanel({
     setExpandedId(null);
     try {
       const res = await fetch(
-        `/api/admin/participants/search?q=${encodeURIComponent(
-          query.trim()
-        )}&occurrence_id=${occurrenceId}`
+        `/api/admin/participants/search?${new URLSearchParams({
+          q: query.trim(),
+          ...targetFields,
+        })}`
       );
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -151,7 +164,7 @@ export function WalkInPanel({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          occurrence_id: occurrenceId,
+          ...targetFields,
           participant_ids: [candidate.id],
           departure_consents: entry ? [entry] : [],
         }),
@@ -191,7 +204,7 @@ export function WalkInPanel({
   if (!open) {
     return (
       <Button variant="secondary" onClick={() => setOpen(true)}>
-        + Add walk-in ({formatPrice(walkInPricePence)} at the door)
+        + Add walk-in ({priceLabel})
       </Button>
     );
   }
@@ -203,9 +216,23 @@ export function WalkInPanel({
           <UserPlus className="h-5 w-5 text-blue" aria-hidden /> Add walk-in
         </h2>
         <span className="rounded-full bg-blue-pale px-3 py-1 text-sm font-bold text-blue-dark">
-          {formatPrice(walkInPricePence)} at the door
+          {priceLabel}
         </span>
       </div>
+
+      {course && (
+        <p className="text-sm font-semibold text-mid">
+          One payment books all {course.weeks} weeks.
+          {course.weeksGone > 0 &&
+            ` ${course.weeksGone} ${course.weeksGone === 1 ? "week has" : "weeks have"} already gone and the price stays the same, so tell them before they pay.`}
+        </p>
+      )}
+      {skateHireNotReserved && (
+        <p className="text-sm font-semibold text-mid">
+          Hire skates aren&apos;t reserved for walk-ins. Check there is a pair
+          in their size before you take payment.
+        </p>
+      )}
 
       {error && <FormNotice tone="error">{error}</FormNotice>}
 
@@ -337,7 +364,7 @@ export function WalkInPanel({
                         )}
                         {!candidate.ageEligible && (
                           <p className="text-sm font-bold text-red-dark">
-                            Outside the age range for this session
+                            Outside the age range for this {noun}
                           </p>
                         )}
                         {candidate.ageEligible &&
