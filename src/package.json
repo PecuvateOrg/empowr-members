@@ -53,6 +53,7 @@
     "verify:read-error-handling": "node --test ../ops/scripts/verify-read-error-handling.ts",
     "verify:course-run-visibility": "node --import ../ops/scripts/register-alias.mjs --test ../ops/scripts/verify-course-run-visibility.ts",
     "backfill:brevo-members": "node --import ../ops/scripts/register-alias.mjs ../ops/scripts/backfill-brevo-members.ts",
+    "verify:analytics-clean": "node --test ../ops/scripts/verify-analytics-clean.ts",
     "verify:auth-links": "node --import ../ops/scripts/register-alias.mjs --test ../ops/scripts/verify-auth-links.ts",
     "render:auth-emails": "node --import ../ops/scripts/register-alias.mjs ../ops/scripts/render-auth-templates.ts",
     "check:auth-emails": "node ../ops/scripts/check-auth-templates.mjs",
