@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { subDays } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
 import { createServiceClient } from "@/lib/supabase/service";
 import { TIMEZONE } from "@/lib/business-rules";
@@ -49,7 +50,9 @@ export default async function AdminPrivateBookingsPage({
   searchParams: Promise<{ kind?: string; from?: string; to?: string }>;
 }) {
   const params = await searchParams;
-  const today = formatInTimeZone(new Date(), TIMEZONE, "yyyy-MM-dd");
+  const now = new Date();
+  const today = formatInTimeZone(now, TIMEZONE, "yyyy-MM-dd");
+  const recentFrom = formatInTimeZone(subDays(now, 30), TIMEZONE, "yyyy-MM-dd");
   const from = /^\d{4}-\d{2}-\d{2}$/.test(params.from ?? "") ? params.from! : today;
   const to = /^\d{4}-\d{2}-\d{2}$/.test(params.to ?? "") ? params.to! : "";
   const kind = FILTER_KINDS.includes(params.kind as PrivateKind) ? (params.kind as PrivateKind) : null;
@@ -149,6 +152,12 @@ export default async function AdminPrivateBookingsPage({
           </li>;
         })}</ul>
       </section>}
+      <p className="text-sm text-mid">
+        <Link href={`/admin/private-bookings?from=${recentFrom}${kind ? `&kind=${kind}` : ""}`} className="font-bold text-blue underline">
+          Include the past 30 days
+        </Link>
+        {" "}or set an earlier From date to find an older booking.
+      </p>
       <form className="flex flex-wrap items-end gap-3 rounded-2xl bg-card p-4 text-sm shadow-sm">
         <label className="flex flex-col gap-1 font-bold text-mid">
           Type
@@ -198,10 +207,11 @@ export default async function AdminPrivateBookingsPage({
                   <UnblockButton id={r.id} />
                 ) : (
                   <div className="flex items-center gap-4">
-                    {r.status === "confirmed" && Date.parse(r.starts_at) > Date.now() && (
+                    {r.status === "confirmed" && (Date.parse(r.starts_at) > now.getTime() || r.kind === "coaching_one" || r.kind === "coaching_group") && (
                       <PrivateRescheduleButton
                         booking={{ id: r.id, kind: r.kind, starts_at: r.starts_at, ends_at: r.ends_at, hasHost: Boolean(r.host_account_id) }}
                         holds={holds}
+                        originalStarted={Date.parse(r.starts_at) <= now.getTime()}
                       />
                     )}
                     <Link href={`/checkin/private/${r.id}`} className="font-bold text-blue underline">
