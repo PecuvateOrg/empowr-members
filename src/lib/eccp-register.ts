@@ -45,10 +45,11 @@ export async function activeRegisterSource(grant: RegisterGrant): Promise<boolea
   return !error && !!data && foundationSessionDates(data).includes(source.date);
 }
 
-export type RegisterTarget = { occurrenceId: string } | { privateBookingId: string } | { placeId: string } | { bookingId: string; date?: string };
+export type RegisterTarget = { occurrenceId: string } | { privateBookingId: string } | { placeId: string } | { bookingId: string; date?: string } | { courseRunId: string; date: string };
 export async function grantMatchesTarget(grant: RegisterGrant, target: RegisterTarget): Promise<boolean> {
   const source = grant.source;
   if ("occurrenceId" in target) return source.kind === "occurrence" && source.id === target.occurrenceId;
+  if ("courseRunId" in target) return source.kind === "course-run" && source.id === target.courseRunId && source.date === target.date;
   if ("privateBookingId" in target) return source.kind === "private-booking" && source.id === target.privateBookingId;
   const db = createServiceClient();
   if ("placeId" in target) {

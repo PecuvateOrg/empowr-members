@@ -12,7 +12,7 @@
 //     the participant row, never from the signed-in staff member.
 //   - mem_hold_bookings() runs with p_walk_in => true, which snapshots the
 //     door price, stamps source = 'walk_in', and allows a session that has
-//     already started.
+//     already started. A course is sold as its whole block, as it is online.
 //
 // Gates run in the same order as the member route: participants resolve to
 // ONE account -> age eligibility -> waiver (fail closed) -> atomic
@@ -30,20 +30,30 @@ import {
   getOrCreateStripeCustomer,
   HOLD_GRACE_MINUTES,
 } from "@/lib/stripe";
-import { formatOccurrence } from "@/lib/format";
+import { courseRunWhen, formatOccurrence } from "@/lib/format";
+import { canWalkInToCourseDate } from "@/lib/course-attendance";
 import { requestOrigin } from "@/lib/request-origin";
 import { qrDataUrl } from "@/lib/qr";
 import type { Booking, Participant } from "@/lib/types";
 
+type OfferingRow = {
+  title: string;
+  age_min: number | null;
+  age_max: number | null;
+  walk_in_price_pence: number | null;
+};
 type OccurrenceRow = {
   starts_at: string;
   ends_at: string;
-  offering: {
-    title: string;
-    age_min: number | null;
-    age_max: number | null;
-    walk_in_price_pence: number | null;
-  };
+  offering: OfferingRow;
+};
+type CourseRunRow = {
+  label: string;
+  starts_on: string | null;
+  ends_on: string | null;
+  starts_at_local: string | null;
+  ends_at_local: string | null;
+  offering: OfferingRow;
 };
 
 const json = (body: unknown, init: ResponseInit = {}) => NextResponse.json(body, {
@@ -58,8 +68,14 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
-  const { occurrence_id, participant_ids, departure_consents } = parsed.data;
-  const staff = await getCheckinAccess(request, { occurrenceId: occurrence_id });
+  const { occurrence_id, course_run_id, session_date, participant_ids, departure_consents } =
+    parsed.data;
+  const course = course_run_id && session_date ? { runId: course_run_id, date: session_date } : null;
+  const noun = course ? "course" : "session";
+  const staff = await getCheckinAccess(
+    request,
+    course ? { courseRunId: course.runId, date: course.date } : { occurrenceId: occurrence_id! }
+  );
   // A coach grant covers one session's register, never the member directory or another
   // member's account and card: new arrivals book through the session's door QR instead.
   if (staff?.kind === "eccp-coach") return NextResponse.json({ error: "Walk-ins are added by Members staff. Ask the parent to book with the session QR." }, { status: 403, headers: { "Cache-Control": "no-store" } });
@@ -134,27 +150,67 @@ export async function POST(request: Request) {
     );
   }
 
-  const { data: occurrenceRow } = await service
-    .from("mem_occurrences")
-    .select(
-      "starts_at, ends_at, offering:mem_offerings(title, age_min, age_max, walk_in_price_pence)"
-    )
-    .eq("id", occurrence_id)
-    .maybeSingle();
-  const occurrence = occurrenceRow as unknown as OccurrenceRow | null;
-  if (!occurrence) {
-    return json({ error: "Session not found." }, { status: 404 });
+  let offering: OfferingRow;
+  let when: string;
+  // Age limits are judged on startDate. sessionDay is the day being attended,
+  // which for a course joined late is not the day the block started.
+  let startDate: Date;
+  let sessionDay: Date;
+  if (course) {
+    const { data, error } = await service
+      .from("mem_course_runs")
+      .select(
+        "label, starts_on, ends_on, starts_at_local, ends_at_local, offering:mem_offerings(title, age_min, age_max, walk_in_price_pence)"
+      )
+      .eq("id", course.runId)
+      .maybeSingle();
+    if (error) {
+      console.error("walk-in course read failed", course.runId, error);
+      return json(
+        { error: "Could not start the walk-in — please try again." },
+        { status: 500 }
+      );
+    }
+    const run = data as unknown as CourseRunRow | null;
+    if (!run) return json({ error: "Course not found." }, { status: 404 });
+    if (!run.starts_on || !canWalkInToCourseDate(run, course.date)) {
+      return json(
+        {
+          error: "not_bookable",
+          message: "Walk-ins can only be added on one of this course's remaining dates.",
+        },
+        { status: 409 }
+      );
+    }
+    offering = run.offering;
+    when = courseRunWhen(run);
+    startDate = new Date(run.starts_on);
+    sessionDay = new Date(`${course.date}T12:00:00Z`);
+  } else {
+    const { data: occurrenceRow } = await service
+      .from("mem_occurrences")
+      .select(
+        "starts_at, ends_at, offering:mem_offerings(title, age_min, age_max, walk_in_price_pence)"
+      )
+      .eq("id", occurrence_id!)
+      .maybeSingle();
+    const occurrence = occurrenceRow as unknown as OccurrenceRow | null;
+    if (!occurrence) return json({ error: "Session not found." }, { status: 404 });
+    offering = occurrence.offering;
+    when = formatOccurrence(occurrence.starts_at, occurrence.ends_at);
+    startDate = new Date(occurrence.starts_at);
+    sessionDay = startDate;
   }
 
   // Checked here as well as in the RPC so staff get the actionable message
   // ("set a door price") instead of a generic refusal. The RPC's raise is
   // the real guard — this one just explains it.
-  if (occurrence.offering.walk_in_price_pence === null) {
+  if (offering.walk_in_price_pence === null) {
     return json(
       {
         error: "no_door_price",
         message:
-          "No door price is set for this session. Add one on the offering before taking walk-ins.",
+          `No door price is set for this ${noun}. Add one on the offering before taking walk-ins.`,
       },
       { status: 409 }
     );
@@ -162,13 +218,12 @@ export async function POST(request: Request) {
 
   // Age is judged on the session's own start date, exactly as the member
   // route does — a 15+ session must not become bookable at the door.
-  const startDate = new Date(occurrence.starts_at);
   const ineligible = participants.filter(
     (p) =>
       !isAgeEligible(
         p.dob,
-        occurrence.offering.age_min,
-        occurrence.offering.age_max,
+        offering.age_min,
+        offering.age_max,
         startDate
       )
   );
@@ -176,7 +231,7 @@ export async function POST(request: Request) {
     return json(
       {
         error: "age_ineligible",
-        message: `Not the right age for this session: ${ineligible
+        message: `Not the right age for this ${noun}: ${ineligible
           .map((p) => p.name)
           .join(", ")}.`,
       },
@@ -219,9 +274,9 @@ export async function POST(request: Request) {
 
   // Departure consent applies to minors only. An entry sent for an adult is
   // dropped rather than trusted — age is judged here from the DOB on record,
-  // against the session's own start date, never from anything the panel says.
+  // on the day being attended, never from anything the panel says.
   const ineligibleForConsent = new Set(
-    participants.filter((p) => ageOn(p.dob, startDate) >= 18).map((p) => p.id)
+    participants.filter((p) => ageOn(p.dob, sessionDay) >= 18).map((p) => p.id)
   );
   const departureEntries = departure_consents.filter(
     (entry) =>
@@ -232,12 +287,12 @@ export async function POST(request: Request) {
   const hold = {
     p_account_id: accountId,
     p_participant_ids: participant_ids,
-    p_occurrence_id: occurrence_id,
+    p_occurrence_id: course ? null : occurrence_id,
     p_expiry_minutes: PENDING_BOOKING_EXPIRY_MINUTES,
   };
   const { data: bookings, error: rpcError } = await service.rpc("mem_hold_bookings", {
     ...hold,
-    p_course_run_id: null,
+    p_course_run_id: course?.runId ?? null,
     p_walk_in: true,
   });
 
@@ -245,7 +300,7 @@ export async function POST(request: Request) {
     const message = rpcError.message ?? "";
     if (message.includes("mem_capacity_exceeded")) {
       return json(
-        { error: "capacity", message: "This session is full." },
+        { error: "capacity", message: `This ${noun} is full.` },
         { status: 409 }
       );
     }
@@ -253,7 +308,7 @@ export async function POST(request: Request) {
       return json(
         {
           error: "duplicate",
-          message: "They're already on the register for this session.",
+          message: `They're already on the register for this ${noun}.`,
         },
         { status: 409 }
       );
@@ -263,7 +318,7 @@ export async function POST(request: Request) {
         {
           error: "no_door_price",
           message:
-            "No door price is set for this session. Add one on the offering before taking walk-ins.",
+            `No door price is set for this ${noun}. Add one on the offering before taking walk-ins.`,
         },
         { status: 409 }
       );
@@ -272,7 +327,7 @@ export async function POST(request: Request) {
       return json(
         {
           error: "not_bookable",
-          message: "This session has finished or is no longer taking bookings.",
+          message: `This ${noun} has finished or is no longer taking bookings.`,
         },
         { status: 409 }
       );
@@ -287,7 +342,6 @@ export async function POST(request: Request) {
   const held = (bookings ?? []) as Booking[];
   const heldIds = held.map((b) => b.id);
   const participantName = new Map(participants.map((p) => [p.id, p.name]));
-  const when = formatOccurrence(occurrence.starts_at, occurrence.ends_at);
   const origin = requestOrigin(request);
 
   // Written once the hold has actually secured a place, and deliberately NOT
@@ -297,7 +351,7 @@ export async function POST(request: Request) {
   // portal (staff_today_departure_consents) filters on, so a consent taken at
   // the door shows up in the same place as one taken online.
   if (departureEntries.length > 0) {
-    const sessionDate = startDate.toISOString().slice(0, 10);
+    const sessionDate = sessionDay.toISOString().slice(0, 10);
     await recordDepartureConsents(
       departureEntries
         .map((entry) => {
@@ -331,7 +385,7 @@ export async function POST(request: Request) {
           currency: "gbp",
           unit_amount: b.price_paid_pence ?? 0,
           product_data: {
-            name: occurrence.offering.title,
+            name: offering.title,
             description: [participantName.get(b.participant_id), when, "at the door"]
               .filter(Boolean)
               .join(" — "),

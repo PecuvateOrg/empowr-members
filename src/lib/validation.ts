@@ -406,10 +406,10 @@ export type CourseRunInput = z.infer<typeof courseRunSchema>;
 export type CancelOccurrenceInput = z.infer<typeof cancelOccurrenceSchema>;
 
 // --- Door walk-ins ---
-// Occurrence-only by design: mem_hold_bookings() refuses walk-ins on the
-// course-run path, because walk_in_price_pence is a single-session door
-// price and a course is sold as a whole block. Registers are per-occurrence
-// anyway, so the UI can never produce a course target here.
+// Exactly one target: a single session, or a course sold as its whole block
+// at the offering's door price. A course also names the meeting date whose
+// register staff are on, because departure consent is recorded per date and
+// the block's start date is wrong for anyone joining in a later week.
 //
 // departure_consents mirrors bookingSchema exactly, and is the SAME entry
 // schema — the door asks the question the online flow asks, rather than a
@@ -422,10 +422,16 @@ export type CancelOccurrenceInput = z.infer<typeof cancelOccurrenceSchema>;
 // participant's stored travel method — that would fabricate a parent's
 // answer, which is the whole reason it is per-booking.
 export const walkInSchema = z.object({
-  occurrence_id: z.string().uuid(),
+  occurrence_id: z.string().uuid().optional(),
+  course_run_id: z.string().uuid().optional(),
+  session_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   participant_ids: z
     .array(z.string().uuid())
     .min(1, "Choose at least one person")
     .max(10, "Too many people in one walk-in"),
   departure_consents: z.array(departureConsentEntrySchema).default([]),
-});
+}).refine(
+  (v) => Boolean(v.occurrence_id) !== Boolean(v.course_run_id) &&
+    Boolean(v.course_run_id) === Boolean(v.session_date),
+  "Choose one session, or one course and its date"
+);

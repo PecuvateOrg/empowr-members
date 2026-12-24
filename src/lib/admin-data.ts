@@ -610,6 +610,8 @@ export type RegisterCourseRun = {
   offeringId: string;
   offeringTitle: string;
   offeringSlug: string;
+  /** Whole-block price at the door; null means walk-ins are refused. */
+  walkInPricePence: number | null;
   starts_at_local: string | null;
   ends_at_local: string | null;
   venueName: string | null;
@@ -653,7 +655,7 @@ export async function getCourseRunRegister(
     .from("mem_course_runs")
     .select(
       "id, label, starts_on, ends_on, starts_at_local, ends_at_local, capacity, offering_id, free_skate_hire, " +
-        "offering:mem_offerings(title, slug, type), venue:mem_venues(name)",
+        "offering:mem_offerings(title, slug, type, walk_in_price_pence), venue:mem_venues(name)",
     )
     .eq("id", runId)
     .maybeSingle();
@@ -675,7 +677,7 @@ export async function getCourseRunRegister(
     capacity: number | null;
     offering_id: string;
     free_skate_hire: boolean;
-    offering: { title: string; slug: string; type: string } | null;
+    offering: { title: string; slug: string; type: string; walk_in_price_pence: number | null } | null;
     venue: { name: string } | null;
   };
 
@@ -767,6 +769,7 @@ export async function getCourseRunRegister(
     offeringId: run.offering_id,
     offeringTitle: run.offering?.title ?? "Course",
     offeringSlug: run.offering?.slug ?? "",
+    walkInPricePence: run.offering?.walk_in_price_pence ?? null,
     starts_at_local: run.starts_at_local,
     ends_at_local: run.ends_at_local,
     venueName: run.venue?.name ?? null,
@@ -1036,16 +1039,17 @@ export type WalkInCandidate = {
   dob: string;
   accountId: string;
   accountName: string;
-  /** Age bounds for THIS occurrence, evaluated on its start date. */
+  /** Age bounds for THIS session or course, evaluated on its start date. */
   ageEligible: boolean;
   /** A live booking (pending_payment/confirmed/attended) already exists on
-   *  this occurrence — adding a walk-in would duplicate it, and the unique
+   *  this session or course — adding a walk-in would duplicate it, and the unique
    *  index would reject the pending/confirmed cases anyway. */
   alreadyBooked: boolean;
   /** Resolved by calling checkWaivers() — the SAME function the walk-in
    *  route gates on, never a reimplementation. See the note below. */
   waiverSigned: boolean;
   /** Name of the plan already covering this occurrence for them, or null.
+   *  Always null for a course: subscriptions never cover one.
    *  WARNS, it does not block — same call as the waiver status beside it,
    *  and for the same reason: this resolves once at search time, so a
    *  transient failure must never leave staff unable to take money at a
@@ -1055,7 +1059,7 @@ export type WalkInCandidate = {
 };
 
 /**
- * Name search across participants for the door, scoped to one occurrence so
+ * Name search across participants for the door, scoped to one session or course so
  * every result can carry its own eligibility verdict.
  *
  * Waiver status IS returned, as of 2026-08-29 — but read the reason it did
@@ -1134,22 +1138,34 @@ async function signedParticipantIds(
   return signed;
 }
 
+export type WalkInTarget = { occurrenceId: string } | { courseRunId: string };
+
 export async function searchWalkInCandidates(
   query: string,
-  occurrenceId: string
+  walkInTarget: WalkInTarget
 ): Promise<WalkInCandidate[]> {
   const service = createServiceClient();
+  const occurrenceId = "occurrenceId" in walkInTarget ? walkInTarget.occurrenceId : null;
+  const [bookingColumn, targetId] = "occurrenceId" in walkInTarget
+    ? (["occurrence_id", walkInTarget.occurrenceId] as const)
+    : (["course_run_id", walkInTarget.courseRunId] as const);
 
-  const { data: occurrence, error: occError } = await service
-    .from("mem_occurrences")
-    .select("starts_at, offering:mem_offerings(id, age_min, age_max)")
-    .eq("id", occurrenceId)
-    .maybeSingle();
-  if (occError || !occurrence) {
-    if (occError) console.error("searchWalkInCandidates occurrence read failed", occError);
+  const { data: targetRow, error: targetError } = occurrenceId
+    ? await service
+        .from("mem_occurrences")
+        .select("starts_at, offering:mem_offerings(id, age_min, age_max)")
+        .eq("id", targetId)
+        .maybeSingle()
+    : await service
+        .from("mem_course_runs")
+        .select("starts_at:starts_on, offering:mem_offerings(id, age_min, age_max)")
+        .eq("id", targetId)
+        .maybeSingle();
+  if (targetError || !targetRow) {
+    if (targetError) console.error("searchWalkInCandidates target read failed", targetError);
     return [];
   }
-  const target = occurrence as unknown as {
+  const target = targetRow as unknown as {
     starts_at: string;
     offering: { id: string; age_min: number | null; age_max: number | null } | null;
   };
@@ -1183,12 +1199,12 @@ export async function searchWalkInCandidates(
   const { data: live } = await service
     .from("mem_bookings")
     .select("participant_id")
-    .eq("occurrence_id", occurrenceId)
+    .eq(bookingColumn, targetId)
     .in("participant_id", rows.map((r) => r.id))
     .in("status", ["pending_payment", "confirmed", "attended"]);
   const booked = new Set([
     ...(live ?? []).map(b => b.participant_id as string),
-    ...await replacedParticipantIds(occurrenceId),
+    ...(occurrenceId ? await replacedParticipantIds(occurrenceId) : []),
   ]);
 
   const signed = await signedParticipantIds(service, rows);
@@ -1199,7 +1215,7 @@ export async function searchWalkInCandidates(
   // take a payment a subscriber did not owe, which is refundable. Failing the
   // whole search is not recoverable at a door.
   const covered = new Map<string, string>();
-  if (target.offering) {
+  if (occurrenceId && target.offering) {
     try {
       for (const c of await coverForOccurrence(
         { offering_id: target.offering.id, starts_at: target.starts_at },

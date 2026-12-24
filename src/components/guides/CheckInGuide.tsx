@@ -138,6 +138,13 @@ export function CheckInGuide({ backHref, backLabel }: { backHref: string; backLa
             updates itself when the payment lands.
           </li>
         </ol>
+        <p>
+          On a <strong>Beginners Foundation</strong> register, one door payment
+          books the whole course, not one week. The price is the same if some
+          weeks have already gone, so tell them before they pay. Hire skates
+          aren&rsquo;t reserved for walk-ins: check there is a pair in their
+          size first.
+        </p>
       </Section>
 
       <Section title="Private bookings (parties and coaching)">
