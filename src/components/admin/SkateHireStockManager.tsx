@@ -64,7 +64,7 @@ export function SkateHireStockManager() {
                 value={draft[s.size] ?? ""} onChange={(e) => setDraft((d) => ({ ...d, [s.size]: e.target.value }))} />
             </div>)}
           </div>
-          <p className="text-sm text-mid">{total} pairs in total. The same pairs are used at Skate Jam, SYNKRON8 and Level 1 courses: each date, and each course for its whole run, can book up to these numbers. A size set to 0 is not offered.</p>
+          <p className="text-sm text-mid">{total} pairs in total. The same pairs are used at Skate Jam, SYNKRON8, Sk8 Skool for Adults and eligible Level 1 courses: each date, and each course for its whole run, can book up to these numbers. A size set to 0 is not offered.</p>
           <Button type="submit">{busy ? "Saving…" : "Save stock"}</Button>
         </fieldset>
       </form>
