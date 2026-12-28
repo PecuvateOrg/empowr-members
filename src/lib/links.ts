@@ -1,6 +1,7 @@
 // Centralised external URLs — never hardcode URLs in components.
 export const links = {
   shop: "https://shop.empowrcic.org",
+  mapsDirections: "https://www.google.com/maps/dir/?api=1&destination=",
   eela: "https://eela.empowrcic.org",
   mainSite: "https://empowrcic.org",
   waivers: "https://waiver.empowrcic.org",
