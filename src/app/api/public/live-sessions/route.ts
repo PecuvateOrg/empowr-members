@@ -45,12 +45,33 @@ const headers = {
 type LiveDate = {
   starts_at: string;
   ends_at: string | null;
-  label: string | null; // course runs only, e.g. "Level 1 — Block 2"
+  label: string | null; // course run label or date-specific masterclass theme
   venue: string | null;
   places_left: number | null; // null = no limit set
   bookable: boolean;
   book_url: string;
 };
+
+// Themes are entered on their own line in the public masterclass description,
+// e.g. "Saturday 9 January: Backward Dips". Match the occurrence's local date
+// so a later booking never inherits an earlier class's theme.
+function masterclassTheme(description: string | null, startsAt: string): string | null {
+  if (!description) return null;
+  const dayMonth = formatInTimeZone(startsAt, TIMEZONE, "d MMMM").toLowerCase();
+  const year = formatInTimeZone(startsAt, TIMEZONE, "yyyy");
+  const matches: string[] = [];
+  for (const line of description.split(/\r?\n/)) {
+    const match = line.trim().replace(/\*\*/g, "").match(
+      /^(?:(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]+)(?:\s+(\d{4}))?\s*:\s*(.{1,100})$/i
+    );
+    if (!match) continue;
+    const [, day, month, lineYear, theme] = match;
+    if (Number(day) + " " + month.toLowerCase() === dayMonth && (!lineYear || lineYear === year)) {
+      matches.push(theme.trim());
+    }
+  }
+  return matches.length === 1 ? matches[0] || null : null;
+}
 
 const venueText = (v: Venue | null) =>
   v ? [v.name, v.address, v.postcode].filter(Boolean).join(", ") : null;
@@ -93,7 +114,7 @@ async function liveDates(offering: CatalogueOffering): Promise<LiveDate[]> {
     return {
       starts_at: o.starts_at,
       ends_at: o.ends_at,
-      label: null,
+      label: offering.slug === "skate-school-masterclass"\n        ? masterclassTheme(offering.description, o.starts_at)\n        : null,
       venue: venueText(o.venue ?? offering.venue),
       places_left: left,
       bookable: left !== 0,
