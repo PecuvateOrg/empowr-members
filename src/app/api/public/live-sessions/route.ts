@@ -114,7 +114,9 @@ async function liveDates(offering: CatalogueOffering): Promise<LiveDate[]> {
     return {
       starts_at: o.starts_at,
       ends_at: o.ends_at,
-      label: offering.slug === "skate-school-masterclass"\n        ? masterclassTheme(offering.description, o.starts_at)\n        : null,
+      label: offering.slug === "skate-school-masterclass"
+        ? masterclassTheme(offering.description, o.starts_at)
+        : null,
       venue: venueText(o.venue ?? offering.venue),
       places_left: left,
       bookable: left !== 0,
