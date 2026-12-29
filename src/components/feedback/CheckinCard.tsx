@@ -83,6 +83,7 @@ export function CheckinCard() {
               <X className="h-5 w-5" aria-hidden />
             </button>
           </div>
+          <p className="text-sm text-mid">This is about the website and app, not our sessions.</p>
           <fieldset className="grid grid-cols-5 gap-1 sm:gap-2">
             <legend className="sr-only">{CHECKIN_QUESTION}</legend>
             {CHECKIN_FACES.map((face) => {
@@ -111,7 +112,7 @@ export function CheckinCard() {
           {score !== null && (
             <>
               <div>
-                <Label htmlFor="checkin-comment">Anything you&apos;d like to add? (optional)</Label>
+                <Label htmlFor="checkin-comment">Anything to add about the website or app? (optional)</Label>
                 <Textarea
                   id="checkin-comment"
                   rows={3}

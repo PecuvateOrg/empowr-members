@@ -10,15 +10,11 @@ import { links } from "@/lib/links";
 export function FeedbackForm({
   initialKind,
   from,
-  bookings,
 }: {
   initialKind: FeedbackKind | null;
   from: string | null;
-  /** null = the list could not be loaded. */
-  bookings: { id: string; label: string }[] | null;
 }) {
   const [kind, setKind] = useState<FeedbackKind | null>(initialKind);
-  const [bookingId, setBookingId] = useState("");
   const [message, setMessage] = useState("");
   const [replyWanted, setReplyWanted] = useState(false);
   const [sending, setSending] = useState(false);
@@ -34,7 +30,7 @@ export function FeedbackForm({
       const res = await fetch("/api/feedback", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind, message, replyWanted, from, bookingId: kind === "session" ? bookingId : null }),
+        body: JSON.stringify({ kind, message, replyWanted, from }),
       });
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as { error?: string } | null;
@@ -62,8 +58,6 @@ export function FeedbackForm({
     );
   }
 
-  const noSessions = bookings !== null && bookings.length === 0;
-
   return (
     // ph-no-capture: nothing typed or chosen here goes to analytics.
     <form onSubmit={handleSubmit} className="ph-no-capture space-y-5">
@@ -81,30 +75,6 @@ export function FeedbackForm({
           </label>
         ))}
       </fieldset>
-
-      {kind === "session" && (
-        <div>
-          <Label htmlFor="feedback-session">Which session?</Label>
-          {bookings === null ? (
-            <ErrorNote>We couldn&apos;t load your sessions just now. Please try again in a moment.</ErrorNote>
-          ) : noSessions ? (
-            <p className="mt-1 text-sm text-mid">You have no sessions from the last 90 days to choose.</p>
-          ) : (
-            <select
-              id="feedback-session"
-              required
-              value={bookingId}
-              onChange={(e) => setBookingId(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-muted bg-card px-4 py-2.5 text-black focus:border-blue focus:outline-none focus:ring-2 focus:ring-blue-soft"
-            >
-              <option value="" disabled>Choose one</option>
-              {bookings.map((b) => (
-                <option key={b.id} value={b.id}>{b.label}</option>
-              ))}
-            </select>
-          )}
-        </div>
-      )}
 
       {kind && (
         <>
@@ -137,7 +107,7 @@ export function FeedbackForm({
         .
       </p>
 
-      <Button type="submit" disabled={sending || !kind || (kind === "session" && !bookings?.length)}>
+      <Button type="submit" disabled={sending || !kind}>
         {sending ? "Sending…" : "Send"}
       </Button>
     </form>
