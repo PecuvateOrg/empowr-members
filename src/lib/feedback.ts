@@ -1,4 +1,5 @@
 // Database side of /feedback. It writes to the admin Inbox (mem_contact_messages).
+// Kept for 2 years: the nightly job members-purge-feedback deletes older rows.
 import "server-only";
 import { createServiceClient } from "@/lib/supabase/service";
 import { courseRunWhen, formatOccurrence } from "@/lib/format";
