@@ -40,7 +40,7 @@ export function MasterclassDetails() {
           ))}
         </div>
       </section>
-      <div className="min-w-0 rounded-2xl bg-card px-5 pb-5 shadow-sm sm:px-6 sm:pb-6">
+      <div className="flow-root min-w-0 rounded-2xl bg-card px-5 pb-5 shadow-sm sm:px-6 sm:pb-6">
         <SuggestedProducts masterclass />
         <a className="mt-3 inline-block text-sm font-bold text-blue-dark underline underline-offset-4" href={links.shop}>Visit the Empowr Shop</a>
       </div>
