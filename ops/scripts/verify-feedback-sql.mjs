@@ -134,3 +134,31 @@ test("account erasure removes feedback and check-in answers", async () => {
   assert.equal(await left("mem_contact_messages", other), 1);
   assert.equal(await left("mem_checkin_responses", other), 1);
 });
+
+test("the nightly job deletes feedback and check-ins after 2 years, and nothing else", async () => {
+  const job = await one("select schedule, command from cron.job where jobname='members-purge-feedback'");
+  assert.equal(job.schedule, "45 2 * * *");
+  const account = await member();
+  const add = async (kind, age) =>
+    db.query(
+      `insert into mem_contact_messages(account_id, name, email, topic, body, kind, created_at)
+       values ($1, 'A', 'a@example.test', 't', $3::text, $2, now() - ($3::text)::interval)`,
+      [account, kind, age]
+    );
+  for (const kind of ["contact", "problem", "idea", "session"]) {
+    await add(kind, "2 years 1 day");
+    await add(kind, "1 year 11 months");
+  }
+  for (const age of ["2 years 1 day", "1 year 11 months"]) {
+    await db.query(
+      "insert into mem_checkin_responses(account_id, outcome, score, created_at) values ($1, 'answered', 4, now() - $2::interval)",
+      [account, age]
+    );
+  }
+  await db.exec(job.command);
+  const { rows } = await db.query("select kind, body from mem_contact_messages where account_id=$1 order by kind, body", [account]);
+  assert.deepEqual(rows.map((r) => `${r.kind} ${r.body}`), [
+    "contact 1 year 11 months", "contact 2 years 1 day", "idea 1 year 11 months", "problem 1 year 11 months", "session 1 year 11 months",
+  ]);
+  assert.equal(await scalar("select count(*)::int from mem_checkin_responses where account_id=$1", [account]), 1);
+});

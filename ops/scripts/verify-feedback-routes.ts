@@ -116,7 +116,6 @@ const post = (route: { POST: (r: Request) => Promise<Response> }, body: unknown)
 const send = (over: Row = {}) => post(feedback, { kind: "problem", message: "It broke", replyWanted: false, ...over });
 
 beforeEach(() => {
-  process.env.FEEDBACK_EMAIL = "tech-inbox@example.test";
   authed = { user: { id: randomUUID(), email: "member@example.test" }, account: { ...account } };
   bookings = [booking(account.id)];
   history = [];
@@ -157,7 +156,7 @@ test("a problem is saved from the session's account, emailed and alerted", async
   assert.equal(saved.p_device, "iPhone, Safari");
   assert.equal(saved.p_emailed, false);
   assert.equal(saved.p_hourly_limit, 5);
-  assert.equal(emails[0].to, "tech-inbox@example.test");
+  assert.equal(emails[0].to, "tech@pecuvate.com");
   assert.equal(emails[0].replyTo, "member@example.test");
   assert.match(String(emails[0].subject), /^Members suggestion:/);
   assert.deepEqual(updates, [{ table: "mem_contact_messages", id: "new-id", emailed: true }]);
@@ -250,15 +249,13 @@ test("over the limit: 429, nothing emailed or alerted", async () => {
   assert.deepEqual([emails, alerts, updates], [[], [], []]);
 });
 
-test("a failed or unset email keeps the message, marked as not emailed", async () => {
+test("a failed email keeps the message, marked as not emailed", async () => {
   emailOk = false;
   assert.equal((await send()).status, 200);
-  delete process.env.FEEDBACK_EMAIL;
-  assert.equal((await send()).status, 200);
-  assert.equal(rpcs.length, 2);
+  assert.equal(rpcs.length, 1);
   assert.equal(emails.length, 1);
   assert.deepEqual(updates, []);
-  assert.equal(alerts.length, 2);
+  assert.equal(alerts.length, 1);
 });
 
 test("an eligible member is asked, and an answer is stored for their own account", async () => {

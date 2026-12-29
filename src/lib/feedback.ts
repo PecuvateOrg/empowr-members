@@ -4,9 +4,8 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { courseRunWhen, formatOccurrence } from "@/lib/format";
 import { FEEDBACK_PER_HOUR, type FeedbackKind } from "@/lib/feedback-core";
 
-/** Where problems and ideas are emailed: the tech team's mailbox, set in the server environment.
- *  Empty means nothing is emailed; the message is still saved and marked as not emailed. */
-export const feedbackEmail = () => process.env.FEEDBACK_EMAIL?.trim() ?? "";
+/** Where problems and ideas are emailed. Session feedback stays in the Inbox. */
+export const FEEDBACK_EMAIL = "tech@pecuvate.com";
 
 export type FeedbackBooking = {
   id: string;

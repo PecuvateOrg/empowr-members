@@ -174,4 +174,13 @@ begin
 end;
 $function$;
 
+-- Feedback and check-in answers are kept for 2 years (the privacy policy says so). Contact-form
+-- messages are not touched.
+create index mem_checkin_responses_created on public.mem_checkin_responses (created_at);
+select cron.schedule('members-purge-feedback', '45 2 * * *', $job$
+  delete from public.mem_contact_messages
+   where kind in ('problem', 'idea', 'session') and created_at < now() - interval '2 years';
+  delete from public.mem_checkin_responses where created_at < now() - interval '2 years';
+$job$);
+
 commit;

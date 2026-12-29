@@ -6,7 +6,7 @@ import { z } from "zod";
 import { getAuthedAccount } from "@/lib/auth";
 import { alertStaff } from "@/lib/contact-inbox";
 import {
-  feedbackEmail,
+  FEEDBACK_EMAIL,
   insertFeedback,
   listFeedbackBookings,
   markFeedbackEmailed,
@@ -77,12 +77,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "You've sent several messages just now. Please try again in an hour." }, { status: 429 });
   }
 
-  const to = feedbackEmail();
-  if (emailStaff && !to) console.error("feedback not emailed: FEEDBACK_EMAIL is not set", id);
-  if (emailStaff && to) {
+  if (emailStaff) {
     try {
       const sent = await sendEmail({
-        to,
+        to: FEEDBACK_EMAIL,
         replyTo: email,
         subject: `${FEEDBACK_SUBJECT_PREFIX} ${topic} from ${name}`.replace(/\s+/g, " "),
         html: emailLayout(
