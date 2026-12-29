@@ -27,19 +27,20 @@ export async function readSkateHireStock() {
   const upcoming = (slug: string) => service.from("mem_occurrences").select("id,starts_at,mem_offerings!inner(slug,title)")
     .eq("mem_offerings.slug", slug).eq("status", "scheduled")
     .gte("starts_at", today).order("starts_at").limit(UPCOMING_DATES);
-  const [sizes, jam, synkron8, runs] = await Promise.all([
+  const [sizes, jam, synkron8, adults, runs] = await Promise.all([
     service.from("mem_skate_jam_hire_sizes").select("size,quantity").order("size"),
     upcoming("skate-jam"),
     upcoming("synkron8"),
+    upcoming("sk8-skool-for-adults"),
     service.from("mem_course_runs").select("id,label,starts_on,ends_on,offering:mem_offerings(title)")
       .eq("free_skate_hire", true).gte("ends_on", today.slice(0, 10)).order("starts_on"),
   ]);
-  const readError = sizes.error ?? jam.error ?? synkron8.error ?? runs.error;
+  const readError = sizes.error ?? jam.error ?? synkron8.error ?? adults.error ?? runs.error;
   if (readError) {
     console.error("skate hire admin read failed", readError);
     throw new StockError("Could not load skate hire stock. Please try again.", 500);
   }
-  const dates = [...(jam.data ?? []), ...(synkron8.data ?? [])].sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  const dates = [...(jam.data ?? []), ...(synkron8.data ?? []), ...(adults.data ?? [])].sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   const ids = dates.map((d) => d.id);
   const runIds = (runs.data ?? []).map((r) => r.id);
   const [reserved, runReserved] = await Promise.all([

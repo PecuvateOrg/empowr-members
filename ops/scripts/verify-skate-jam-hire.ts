@@ -82,6 +82,11 @@ test('SYNKRON8 pay-as-you-go bookings reserve hire like Skate Jam',async()=>{
   reset();slug='synkron8';assert.equal((await POST(request())).status,201);
   assert.deepEqual(calls,['mem_hold_bookings','mem_reserve_skate_jam_hire','checkout','link']);
 });
+test('adult skate school reserves a skate size before checkout',async()=>{
+  reset();slug='sk8-skool-for-adults';assert.equal((await POST(request(7))).status,201);
+  assert.deepEqual(choices,[{booking_id:booking,size:7}]);
+  assert.deepEqual(calls,['mem_hold_bookings','mem_reserve_skate_jam_hire','checkout','link']);
+});
 test('a course run reserves hire only when the run offers it',async()=>{
   const course=(size:unknown=7)=>new Request('https://example.test/api/bookings',{method:'POST',body:JSON.stringify({items:[{course_run_id:occurrence,participant_ids:[participant],skate_jam_hire:[{participant_id:participant,size}]}]})});
   reset();assert.equal((await POST(course())).status,201);assert.ok(calls.includes('mem_reserve_skate_jam_hire'));

@@ -14,7 +14,7 @@ export type SkateJamAvailability = { size: SkateJamSize; available: number }[];
 // Pay-as-you-go sessions with free hire, one stock pool per date. Courses
 // offer it per run instead (mem_course_runs.free_skate_hire), one size for
 // the whole run. Same rule as mem_skate_hire_eligible() in the database.
-const OCCURRENCE_HIRE_SLUGS = new Set(["skate-jam", "synkron8"]);
+const OCCURRENCE_HIRE_SLUGS = new Set(["skate-jam", "synkron8", "sk8-skool-for-adults"]);
 export function offersOccurrenceHire(offering: { slug?: string } | null | undefined) {
   return OCCURRENCE_HIRE_SLUGS.has(offering?.slug ?? "");
 }
