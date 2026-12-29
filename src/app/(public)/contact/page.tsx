@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ContactForm } from "@/components/ContactForm";
+import { feedbackHref } from "@/lib/feedback-core";
 
 export const metadata: Metadata = { title: "Contact us — Empowr Members" };
 
@@ -11,6 +13,13 @@ export default function ContactPage() {
         <p className="mt-1 text-mid">
           Questions about bookings, subscriptions, parties or your account — send us a message and
           we&apos;ll get back to you.
+        </p>
+        <p className="mt-2 text-mid">
+          Signed in, and something isn&apos;t working or you have an idea?{" "}
+          <Link href={feedbackHref("/contact")} className="font-bold text-blue underline">
+            Tell us here
+          </Link>
+          .
         </p>
       </div>
       <ContactForm />

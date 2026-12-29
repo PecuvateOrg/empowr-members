@@ -15,6 +15,7 @@ import { PasskeyNudge } from "@/components/account/PasskeyNudge";
 import { PasskeyManager } from "@/components/account/PasskeyManager";
 import { passkeysEnabled } from "@/lib/auth-providers";
 import { InstallAppCard } from "@/components/messaging/InstallAppCard";
+import { CheckinCard } from "@/components/feedback/CheckinCard";
 import { ALERTS_HEADLINE, PushAlerts } from "@/components/messaging/PushAlerts";
 
 export const metadata: Metadata = { title: "Your account — Empowr Members" };
@@ -98,6 +99,9 @@ export default async function AccountPage({
           </Link>
         </section>
       )}
+
+      {/* Not while they are part-way through registering for a party. */}
+      {!partyInvite && <CheckinCard />}
 
       {passkeysEnabled && <PasskeyNudge />}
 

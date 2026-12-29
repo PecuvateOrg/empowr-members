@@ -1,4 +1,4 @@
-// One contact-form message: who sent it, the account and skaters it is linked to, and the reply form.
+// One Inbox message: who sent it, the account and skaters it is linked to, and the reply form.
 // Opening it marks it read.
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -9,6 +9,7 @@ import { TIMEZONE } from "@/lib/business-rules";
 import { getContactMessage, updateContactMessage } from "@/lib/contact-inbox";
 import { createServiceClient } from "@/lib/supabase/service";
 import { InboxReply } from "@/components/admin/InboxReply";
+import { KIND_LABEL } from "@/lib/feedback-core";
 
 export const metadata: Metadata = { title: "Inbox message — Members Admin" };
 export const dynamic = "force-dynamic";
@@ -61,6 +62,24 @@ export default async function InboxMessagePage({ params }: { params: Promise<{ i
             "Not signed in, so not linked to an account. Your reply goes by email only."
           )}
         </p>
+        {m.kind !== "contact" && (
+          <dl className="mt-3 grid gap-x-4 gap-y-1 text-sm text-mid sm:grid-cols-[auto_1fr]">
+            <dt className="font-bold">Kind</dt>
+            <dd>{KIND_LABEL[m.kind]}</dd>
+            <dt className="font-bold">Reply wanted</dt>
+            <dd>{m.reply_wanted ? "Yes" : "No"}</dd>
+            <dt className="font-bold">Page</dt>
+            <dd className="break-all">{m.page_path ?? "Not known"}</dd>
+            <dt className="font-bold">Phone or browser</dt>
+            <dd>{m.device ?? "Not known"}</dd>
+            {m.emailed !== null && (
+              <>
+                <dt className="font-bold">Emailed to the tech team</dt>
+                <dd>{m.emailed ? "Yes" : "No, the email did not send"}</dd>
+              </>
+            )}
+          </dl>
+        )}
         <div className="mt-4 whitespace-pre-wrap border-t border-line pt-4 text-black">{m.body}</div>
       </section>
 

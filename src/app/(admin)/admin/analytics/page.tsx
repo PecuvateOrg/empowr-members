@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { AlertTriangle, TrendingUp, Users } from "lucide-react";
 import { getMemberStats, getSignupsByWeek } from "@/lib/admin-analytics";
 import { formatPrice } from "@/lib/format";
+import { getCheckinSummary } from "@/lib/checkin";
+import { SatisfactionSection } from "@/components/admin/SatisfactionSection";
 
 export const metadata: Metadata = { title: "Analytics — Members Admin" };
 export const dynamic = "force-dynamic";
@@ -71,9 +73,10 @@ function FunnelRow({
 }
 
 export default async function AnalyticsPage() {
-  const [stats, weeks] = await Promise.all([
+  const [stats, weeks, checkins] = await Promise.all([
     getMemberStats(),
     getSignupsByWeek(12),
+    getCheckinSummary(),
   ]);
 
   if (!stats) {
@@ -94,6 +97,7 @@ export default async function AnalyticsPage() {
             keeps happening.
           </p>
         </div>
+        <SatisfactionSection summary={checkins} />
       </main>
     );
   }
@@ -124,9 +128,9 @@ export default async function AnalyticsPage() {
         <StatCard label="New this week" value={String(stats.newThisWeek)} />
         <StatCard label="New this month" value={String(stats.newThisMonth)} />
         <StatCard
-          label="Gross to date"
+          label="Session bookings to date"
           value={formatPrice(stats.grossPaidPence)}
-          note="All paid bookings"
+          note="Private bookings and subscriptions are not included"
         />
       </div>
 
@@ -224,6 +228,8 @@ export default async function AnalyticsPage() {
           </p>
         )}
       </section>
+
+      <SatisfactionSection summary={checkins} />
 
       <p className="text-sm text-mid">
         &ldquo;Members&rdquo; excludes accounts on Empowr and Pecuvate email

@@ -39,6 +39,7 @@ import { AuthNavAction } from "@/components/AuthNavAction";
 import { BasketTabIcon } from "@/components/booking/BasketNavLink";
 import { useMenuDisclosure } from "@/components/useMenuDisclosure";
 import { MenuUnreadDot, MessagesMenuRow } from "@/components/messaging/MessagesNavLink";
+import { feedbackHref } from "@/lib/feedback-core";
 // COMPANY_NUMBER and REGISTERED_OFFICE are shared with Footer.tsx on purpose.
 // This panel carries the statutory disclosure below the breakpoint where the
 // footer steps aside, so the two must state the same thing; reading them from
@@ -82,6 +83,7 @@ const BAR_PREFIXES = [
   "/book",
   "/bookings",
   "/contact",
+  "/feedback",
   "/membership",
   "/messages",
   "/private-bookings",
@@ -201,6 +203,14 @@ export function BottomNav({ shopOrders = false }: { shopOrders?: boolean }) {
               indicator="none"
             >
               Contact us
+            </NavLink>
+            <NavLink
+              href={feedbackHref(pathname)}
+              className="border-b border-line/60"
+              onNavigate={() => setOpen(false)}
+              indicator="none"
+            >
+              Report a problem or idea
             </NavLink>
 
             <p className="pb-1 pt-3 text-xs font-black uppercase tracking-wide text-mid/70">

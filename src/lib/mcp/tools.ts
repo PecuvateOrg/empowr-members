@@ -939,7 +939,7 @@ export const TOOLS: Record<string, Tool> = {
     title: "Members inbox",
     kind: "read",
     description:
-      "Messages members sent through the Members contact form (the admin Inbox), newest first: who, topic, their text, the skaters on their account, status and an id for preview_inbox_reply. Set only_open to skip ones already replied to or closed.",
+      "Messages members sent through the Members contact form and the in-app feedback page (the admin Inbox), newest first: who, kind (contact, problem, idea or session), whether they want a reply, topic, their text, the skaters on their account, status and an id for preview_inbox_reply. Set only_open to skip ones already replied to or closed.",
     roles: ["admin"],
     input: inboxListInput,
     run: async (args: z.infer<typeof inboxListInput>) => {
@@ -960,6 +960,8 @@ export const TOOLS: Record<string, Tool> = {
         id: m.id,
         received: formatInTimeZone(m.created_at, TIMEZONE, "EEE d MMM yyyy, h:mmaaa"),
         from: m.name,
+        kind: m.kind,
+        reply_wanted: m.reply_wanted,
         topic: m.topic,
         message: m.body,
         signed_in: Boolean(m.account_id),

@@ -33,7 +33,8 @@ export function NavLink({
 
   // Match the section, not just the exact page, so /sessions/skate-jam
   // still marks "Sessions" as current.
-  const active = pathname === href || pathname.startsWith(`${href}/`);
+  const section = href.split("?")[0];
+  const active = pathname === section || pathname.startsWith(`${section}/`);
 
   return (
     <Link
