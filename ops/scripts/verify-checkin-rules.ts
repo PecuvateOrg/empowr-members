@@ -61,9 +61,11 @@ test("five labelled faces scored 1 to 5", () => {
   ]);
 });
 
-test("the rules import nothing from the app", () => {
+test("the rules import only the shared engine, nothing from the app", () => {
   const source = readFileSync(new URL("../../src/lib/checkin-rules.ts", import.meta.url), "utf8");
-  assert.doesNotMatch(source, /^\s*import\s|\brequire\(|\bfrom\s+["']/m);
+  assert.doesNotMatch(source, /\brequire\(|\bimport\s*(?:\(|["'])/);
+  const from = [...source.matchAll(/\bfrom\s+["']([^"']+)["']/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(from)], ["@pecuvate/analytics-engine"]);
 });
 
 const source = (path: string) => readFileSync(new URL(`../../src/${path}`, import.meta.url), "utf8");
