@@ -184,9 +184,12 @@ export default function AdminGuidePage() {
             ["Contact form", "A copy also goes to the CRM. Staff phone alert."],
             ["Problem", "Emailed to the tech team and a staff phone alert straight away."],
             ["Idea", "Emailed to the tech team for a regular review. Phone alert only if they want a reply."],
-            ["Session feedback", "Inbox only. Phone alert only if they want a reply."],
           ]}
         />
+        <p>
+          <strong>Report a problem or idea</strong> is only for the website and app. Members are told to use{" "}
+          <strong>Contact us</strong> for anything about a session.
+        </p>
         <Note>
           Only promise an answer where it says <strong>Reply wanted</strong>. A message here never changes or cancels a
           booking. Injuries, safeguarding worries and complaints about a person are asked to go to a session leader or

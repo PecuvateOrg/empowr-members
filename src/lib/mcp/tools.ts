@@ -939,7 +939,7 @@ export const TOOLS: Record<string, Tool> = {
     title: "Members inbox",
     kind: "read",
     description:
-      "Messages members sent through the Members contact form and the in-app feedback page (the admin Inbox), newest first: who, kind (contact, problem, idea or session), whether they want a reply, topic, their text, the skaters on their account, status and an id for preview_inbox_reply. Set only_open to skip ones already replied to or closed.",
+      "Messages members sent through the Members contact form and the in-app feedback page (the admin Inbox), newest first: who, kind (contact, problem or idea; problems and ideas are about the website and app, not sessions), whether they want a reply, topic, their text, the skaters on their account, status and an id for preview_inbox_reply. Set only_open to skip ones already replied to or closed.",
     roles: ["admin"],
     input: inboxListInput,
     run: async (args: z.infer<typeof inboxListInput>) => {

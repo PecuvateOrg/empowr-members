@@ -15,7 +15,7 @@ export default function ContactPage() {
           we&apos;ll get back to you.
         </p>
         <p className="mt-2 text-mid">
-          Signed in, and something isn&apos;t working or you have an idea?{" "}
+          Signed in, and something on this website or app isn&apos;t working, or you have an idea for it?{" "}
           <Link href={feedbackHref("/contact")} className="font-bold text-blue underline">
             Tell us here
           </Link>

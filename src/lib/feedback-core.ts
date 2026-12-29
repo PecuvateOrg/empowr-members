@@ -1,7 +1,8 @@
 // Feedback wording and the pure helpers, shared by the form, the route and the admin Inbox.
+// Feedback is about the platform only (the website and app), never about sessions (owner, 2026-12-29).
 import { cleanText } from "@/lib/analytics-clean";
 
-export const FEEDBACK_KINDS = ["problem", "idea", "session"] as const;
+export const FEEDBACK_KINDS = ["problem", "idea"] as const;
 export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
 export type MessageKind = FeedbackKind | "contact";
 
@@ -9,13 +10,11 @@ export const KIND_LABEL: Record<MessageKind, string> = {
   contact: "Contact form",
   problem: "Problem",
   idea: "Idea",
-  session: "Session feedback",
 };
 
 export const FEEDBACK_CHOICES: Record<FeedbackKind, { choice: string; question: string }> = {
-  problem: { choice: "Something isn't working", question: "What were you trying to do, and what happened?" },
-  idea: { choice: "I have an idea", question: "What would you like to see, and how would it help?" },
-  session: { choice: "Feedback on a session", question: "What should we know?" },
+  problem: { choice: "Something on the website or app isn't working", question: "What were you trying to do, and what happened?" },
+  idea: { choice: "I have an idea for the website or app", question: "What would you like the website or app to do, and how would it help?" },
 };
 
 export const FEEDBACK_SUBJECT_PREFIX = "Members suggestion:";

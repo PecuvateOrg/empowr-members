@@ -1,7 +1,7 @@
 // The satisfaction check-in: what is asked and when. Pure: no imports from the app, and "now" is
 // always passed in.
 
-export const CHECKIN_QUESTION = "How are you finding Empowr Members so far?";
+export const CHECKIN_QUESTION = "How are you finding the Empowr Members website and app so far?";
 
 export const CHECKIN_FACES = [
   { score: 1, label: "Very unhappy" },
