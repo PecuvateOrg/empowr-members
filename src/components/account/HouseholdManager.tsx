@@ -139,7 +139,8 @@ export function HouseholdManager({
       )}
 
       {signing && (
-        <div className="rounded-xl border border-line p-4 sm:p-6">
+        // data-signing-waiver: the check-in card hides itself while this is open.
+        <div data-signing-waiver className="rounded-xl border border-line p-4 sm:p-6">
           <WaiverForm
             participants={participants.map((p) => ({
               id: p.id,

@@ -65,3 +65,10 @@ test("the rules import nothing from the app", () => {
   const source = readFileSync(new URL("../../src/lib/checkin-rules.ts", import.meta.url), "utf8");
   assert.doesNotMatch(source, /^\s*import\s|\brequire\(|\bfrom\s+["']/m);
 });
+
+const source = (path: string) => readFileSync(new URL(`../../src/${path}`, import.meta.url), "utf8");
+
+test("the card hides while a waiver is being signed", () => {
+  assert.match(source("components/account/HouseholdManager.tsx"), /<div data-signing-waiver[^>]*>\s*<WaiverForm/);
+  assert.match(source("components/feedback/CheckinCard.tsx"), /\[body:has\(\[data-signing-waiver\]\)_&\]:hidden/);
+});

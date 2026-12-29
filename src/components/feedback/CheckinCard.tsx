@@ -59,7 +59,11 @@ export function CheckinCard() {
 
   return (
     // ph-no-capture: scores and comments never go to analytics.
-    <section aria-labelledby="checkin-heading" className="ph-no-capture rounded-2xl bg-card p-6 shadow-sm">
+    // Never while a waiver is being signed on the same page.
+    <section
+      aria-labelledby="checkin-heading"
+      className="ph-no-capture rounded-2xl bg-card p-6 shadow-sm [body:has([data-signing-waiver])_&]:hidden"
+    >
       {state === "done" ? (
         <p role="status" className="font-extrabold text-black">
           Thank you for telling us.

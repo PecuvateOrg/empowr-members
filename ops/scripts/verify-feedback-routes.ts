@@ -202,6 +202,41 @@ test("someone else's booking, a future one or none is refused", async () => {
   assert.deepEqual(rpcs, []);
 });
 
+test("a session from more than 90 days ago is refused", async () => {
+  const old = new Date(Date.now() - 91 * 86_400_000);
+  bookings = [
+    booking(account.id, {
+      occurrence: { starts_at: old.toISOString(), ends_at: old.toISOString(), offering: { title: "Skate Jam" } },
+    }),
+  ];
+  assert.equal((await send({ kind: "session", bookingId: bookings[0].id })).status, 403);
+  assert.deepEqual(rpcs, []);
+});
+
+test("a course that is under way can be chosen", async () => {
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const runId = randomUUID();
+  bookings = [
+    booking(account.id, {
+      occurrence_id: null,
+      occurrence: null,
+      course_run_id: runId,
+      course_run: {
+        label: "Autumn course",
+        starts_on: day(-14),
+        ends_on: day(14),
+        starts_at_local: null,
+        ends_at_local: null,
+        offering: { title: "Skate School" },
+      },
+    }),
+  ];
+  assert.equal((await send({ kind: "session", bookingId: bookings[0].id })).status, 200);
+  assert.equal(rpcs[0].p_course_run_id, runId);
+  assert.equal(rpcs[0].p_occurrence_id, null);
+  assert.match(String(rpcs[0].p_body), /^Session: Skate School, .*Autumn course/);
+});
+
 test("bad input is refused", async () => {
   for (const over of [{ kind: "contact" }, { message: "   " }, { message: "x".repeat(4001) }, { replyWanted: "yes" }]) {
     assert.equal((await send(over)).status, 400);
