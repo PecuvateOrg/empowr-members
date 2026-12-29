@@ -51,7 +51,7 @@ test("an unreadable date never prompts", () => {
 
 test("staff domains match the whole domain only", () => {
   assert.equal(hasStaffDomain("Someone@EmpowrCIC.org"), true);
-  assert.equal(hasStaffDomain("someone@notempowrcic.org"), false);
+  assert.equal(hasStaffDomain("someone@empowrcic.org.example"), false);
   assert.equal(hasStaffDomain("someone@example.test"), false);
 });
 
