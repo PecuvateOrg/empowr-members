@@ -11,11 +11,13 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { ChevronDown, UserRound } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useMenuDisclosure } from "@/components/useMenuDisclosure";
 import { NavLink } from "@/components/NavLink";
 import { SignOutButton } from "@/components/auth/SignOutButton";
+import { feedbackHref } from "@/lib/feedback-core";
 
 const ACCOUNT_LINKS = [
   { href: "/account", label: "Account details" },
@@ -26,6 +28,7 @@ const ACCOUNT_LINKS = [
 /** shopOrders: server-read SHOPIFY_ORDERS_ENABLED — hide the link while the feature is off. */
 export function AccountMenu({ shopOrders = false }: { shopOrders?: boolean }) {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const pathname = usePathname();
   // This menu only exists at lg and up, so close it if the window narrows.
   const { open, setOpen, toggle, panelRef, buttonRef } = useMenuDisclosure({
     closeAbove: "(max-width: 63.99rem)",
@@ -104,6 +107,14 @@ export function AccountMenu({ shopOrders = false }: { shopOrders?: boolean }) {
               indicator="none"
             >
               Contact us
+            </NavLink>
+            <NavLink
+              href={feedbackHref(pathname)}
+              className="border-b border-line/60"
+              onNavigate={() => setOpen(false)}
+              indicator="none"
+            >
+              Report a problem or idea
             </NavLink>
             <SignOutButton alwaysShowLabel />
           </nav>

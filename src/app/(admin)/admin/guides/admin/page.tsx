@@ -173,6 +173,25 @@ export default function AdminGuidePage() {
         <Note>
           Not for marketing. Anything to all members goes through Brevo.
         </Note>
+        <h3>Inbox</h3>
+        <p>
+          Messages members send us, from <strong>Contact us</strong> and from <strong>Report a problem or idea</strong>.
+          Filter by kind with the buttons at the top. Reply from the message itself.
+        </p>
+        <Table
+          head={["Kind", "What happens"]}
+          rows={[
+            ["Contact form", "A copy also goes to the CRM. Staff phone alert."],
+            ["Problem", "Emailed to the tech team and a staff phone alert straight away."],
+            ["Idea", "Emailed to the tech team for a regular review. Phone alert only if they want a reply."],
+            ["Session feedback", "Inbox only. Phone alert only if they want a reply."],
+          ]}
+        />
+        <Note>
+          Only promise an answer where it says <strong>Reply wanted</strong>. A message here never changes or cancels a
+          booking. Injuries, safeguarding worries and complaints about a person are asked to go to a session leader or
+          the enquiries address; if one arrives here anyway, pass it on the same way straight away.
+        </Note>
       </Section>
 
       <Section title="AI tool activity (using Claude with Members)">
@@ -325,9 +344,16 @@ export default function AdminGuidePage() {
 
       <Section title="Analytics">
         <p>
-          Signups, takings, how far people get (signed up, added a skater, booked
-          and paid), a weekly trend and subscriptions. &ldquo;Could not load the
+          Signups, session bookings to date (private bookings and subscriptions are
+          not included), how far people get (signed up, added a skater, booked
+          and paid), a weekly trend, subscriptions and satisfaction. &ldquo;Could not load the
           figures&rdquo; means the numbers failed to load, not that they are zero.
+        </p>
+        <p>
+          <strong>Satisfaction</strong> comes from the five faces members are sometimes shown on My bookings and their
+          account page: average, number of answers, share for each face, trend by month and the latest comments. A member
+          is asked once their account is 14 days old and they have a booking, then not again for 90 days after answering,
+          or 30 after closing it. Staff are never asked or counted.
         </p>
       </Section>
     </GuidePage>

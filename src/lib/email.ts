@@ -36,10 +36,12 @@ export async function sendEmail(params: {
   to: string;
   subject: string;
   html: string;
+  /** Defaults to the general inbox. */
+  replyTo?: string;
 }): Promise<boolean> {
   const { error } = await send({
     from: EMAIL_FROM,
-    replyTo: EMAIL_REPLY_TO,
+    replyTo: params.replyTo ?? EMAIL_REPLY_TO,
     to: params.to,
     subject: params.subject,
     html: params.html,

@@ -1,4 +1,5 @@
-// The admin Inbox: messages sent through the Members contact form (a copy also goes to the CRM).
+// The admin Inbox: messages sent through the Members contact form (a copy also goes to the CRM) and
+// through /feedback (lib/feedback.ts, no CRM copy).
 // Service-role only - mem_contact_messages and mem_staff_push_subscriptions have no API-role access
 // (ops/sql/members-contact-inbox.sql). Every read destructures `error` and throws, so a failed read
 // never shows as an empty inbox.
@@ -7,6 +8,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { isAdminEmail } from "@/lib/admin";
 import { sendPush } from "@/lib/push";
 import { mapLimit } from "@/lib/message-core";
+import type { MessageKind } from "@/lib/feedback-core";
 
 export type ContactStatus = "open" | "replied" | "closed";
 
@@ -22,9 +24,15 @@ export type ContactMessage = {
   read_at: string | null;
   replied_at: string | null;
   reply_message_id: string | null;
+  kind: MessageKind;
+  reply_wanted: boolean;
+  page_path: string | null;
+  device: string | null;
+  /** null = this kind is not emailed to anyone. */
+  emailed: boolean | null;
 };
 
-const COLUMNS = "id, created_at, account_id, name, email, topic, body, status, read_at, replied_at, reply_message_id";
+const COLUMNS = "id, created_at, account_id, name, email, topic, body, status, read_at, replied_at, reply_message_id, kind, reply_wanted, page_path, device, emailed";
 
 export async function insertContactMessage(m: {
   accountId: string | null;
@@ -42,10 +50,10 @@ export async function insertContactMessage(m: {
   return data.id as string;
 }
 
-export async function listContactMessages(limit = 100): Promise<ContactMessage[]> {
-  const { data, error } = await createServiceClient()
-    .from("mem_contact_messages")
-    .select(COLUMNS)
+export async function listContactMessages(limit = 100, kind?: MessageKind): Promise<ContactMessage[]> {
+  let query = createServiceClient().from("mem_contact_messages").select(COLUMNS);
+  if (kind) query = query.eq("kind", kind);
+  const { data, error } = await query
     .order("created_at", { ascending: false })
     .limit(limit);
   if (error) throw new Error(`contact messages read failed: ${error.message}`);

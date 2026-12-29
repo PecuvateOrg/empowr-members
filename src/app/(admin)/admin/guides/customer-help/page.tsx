@@ -233,6 +233,11 @@ export default function CustomerHelpGuidePage() {
           </li>
           <li>The Contact page sends a message to the Empowr team.</li>
           <li>
+            Signed in, they can also use <strong>Report a problem or idea</strong> (in the Menu, or under{" "}
+            <strong>My account</strong> on a computer) for a fault, an idea or feedback on a session from the last 90
+            days. It does not change or cancel a booking.
+          </li>
+          <li>
             Deleting an account: on <strong>Your account</strong>, under{" "}
             <strong>Danger zone</strong>, they choose{" "}
             <strong>Delete my account</strong> and confirm by email. The

@@ -8,7 +8,7 @@ import { safeAppPath } from "@/lib/safe-path";
 import { PARTY_INVITE_COOKIE, partyInviteToken } from "@/lib/party-invite";
 import { SSO_MARKER_COOKIE, ssoSessionExpired } from "@/lib/sso-marker";
 
-const MEMBER_PREFIXES = ["/account", "/basket", "/bookings", "/book", "/membership", "/messages"];
+const MEMBER_PREFIXES = ["/account", "/basket", "/bookings", "/book", "/membership", "/messages", "/feedback"];
 const ADMIN_PREFIX = "/admin";
 const CHECKIN_PREFIX = "/checkin";
 // AI-tool consent (app/oauth/consent). Its query string carries the request id, so the login

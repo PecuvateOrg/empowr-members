@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { AlertTriangle } from "lucide-react";
+import { feedbackHref } from "@/lib/feedback-core";
 
 /**
  * Error boundary for the signed-in member area.
@@ -25,6 +27,7 @@ export default function MemberError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const pathname = usePathname();
   useEffect(() => {
     // The server already logged the detail. This records the digest so a
     // report of "I saw an error page" can be tied to that server log.
@@ -57,6 +60,12 @@ export default function MemberError({
             Back to my account
           </Link>
         </div>
+        <p className="mt-4 text-sm font-semibold text-blue-dark">
+          Still not working?{" "}
+          <Link href={feedbackHref(pathname, "problem")} className="font-extrabold underline">
+            Tell us what happened
+          </Link>
+        </p>
         {error.digest && (
           <p className="mt-4 text-xs font-semibold text-blue-dark/70">
             If you contact us, quote reference {error.digest}

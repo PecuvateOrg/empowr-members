@@ -22,6 +22,7 @@ import Link from "next/link";
 import { KIND_LABELS, formatPrivateSlot, type PrivateKind } from "@/lib/private-bookings";
 import { bookAgainSuggestions } from "@/lib/book-again";
 import { BookAgain } from "@/components/bookings/BookAgain";
+import { CheckinCard } from "@/components/feedback/CheckinCard";
 
 export const metadata: Metadata = { title: "Your bookings — Empowr Members" };
 export const dynamic = "force-dynamic";
@@ -247,6 +248,8 @@ export default async function BookingsPage() {
           </Link>
         </div>
       </div>
+
+      <CheckinCard />
 
       <section aria-labelledby="book-private-heading" className="rounded-2xl bg-card p-6 shadow-sm">
         <h2 id="book-private-heading" className="text-xl font-extrabold text-black">
