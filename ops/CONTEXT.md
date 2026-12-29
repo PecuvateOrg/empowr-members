@@ -17,6 +17,8 @@ Netlify deployment configuration for Empowr Members.
 
 Config lives in `netlify.toml` at the **repo root** (never inside src/). git push to main auto-deploys â€” never fire a manual deploy on top.
 
+**Before a squash merge, check the combined message for `[skip-cd]`.** GitHub joins every commit message on the branch, and Amplify skips the build when the tag is anywhere in it (2026-12-29).
+
 Netlify env vars must be set via the API (`POST /accounts/{id}/env?site_id=`) â€” the MCP env-var tool silently fails; no scopes on free plan; never `envVarIsSecret`.
 
 ## Environment Variables
