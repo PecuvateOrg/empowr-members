@@ -26,6 +26,7 @@ import {
   formatOccurrence,
   formatPrice,
 } from "@/lib/format";
+import { MasterclassDetails } from "@/components/catalogue/MasterclassDetails";
 import { SuggestedProducts } from "@/components/catalogue/SuggestedProducts";
 import { FormattedDescription, descriptionPlainText } from "@/components/catalogue/FormattedDescription";
 import { PolicyNotice } from "@/components/catalogue/PolicyNotice";
@@ -291,6 +292,7 @@ export default async function OfferingPage({
             transferable={offering.transferable}
             enrolmentScope={offering.enrolment_scope}
           />
+          {offering.slug === "sk8-skool-masterclass" && <MasterclassDetails />}
         </section>
 
         <aside className="order-first space-y-4 md:order-none md:sticky md:top-6 md:self-start">
@@ -638,6 +640,14 @@ function VenueCard({
             <p className="text-sm text-mid">
               {[venue.address, venue.postcode].filter(Boolean).join(", ")}
             </p>
+          )}
+          {offering.slug === "sk8-skool-masterclass" && (venue.address || venue.postcode) && (
+            <a
+              href={`${links.mapsDirections}${encodeURIComponent([venue.name, venue.address, venue.postcode].filter(Boolean).join(", "))}`}
+              className="mt-2 inline-flex items-center gap-1.5 rounded-lg text-sm font-bold text-blue-dark underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-blue-dark"
+            >
+              Plan your route
+            </a>
           )}
         </div>
       ))}
