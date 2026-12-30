@@ -16,4 +16,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
-          BODY: "**No deploy preview for this PR.** The site runs on AWS Amplify with previews turned off. To review before merging, check out this branch, run `npm ci && npm run build && npm start` in `src/`, and open it locally. Maintainers merge and deploy; you never deploy."
+          BODY: "**No deploy preview for this PR.** The site runs on AWS Amplify with previews turned off. To review before merging, check out this branch, run `npm ci && npm run build && npm start` in `src/`, and open it locally. Merge your own code-only PR once its checks pass; a PR with SQL is merged by the gate."
