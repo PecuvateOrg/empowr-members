@@ -45,7 +45,7 @@ For Empowr CIC's identity, mission, programmes, and session details — read the
 
 - **Schedule → staffing pipeline (one pipeline, three repos):** Members `/api/integrations/eccp/schedule` (the feed) → EFN dashboard `schedule-sync` (applies the rules and writes `efn_staffing_sessions`; maintainer-owned repo) → ECCP Staffing (displays and assigns). A new kind of session in the feed needs a matching EFN change merged **before** its flag is enabled: EFN rejects the whole feed on any key it does not recognise. Contract: `ops/eccp-schedule-contract.md`.
 - New feature: planning/spec/ → planning/architecture/ (if schema changes) → src/ → ops/ (if env vars or build config change)
-- Schema change (outside contributors): new `ops/sql/*.sql` file in the PR — see `NON-NEGOTIABLES.md` § Proposing changes; maintainers apply it
+- Schema change (outside contributors): new `ops/sql/*.sql` file in the PR — see `NON-NEGOTIABLES.md` § Proposing changes; an automated gate applies it and merges the PR
 - Schema change (maintainers): apply via the Management API (see `_config/registry/supabase.md` reference), then regenerate `Empowr CIC/projects/supabase/migrations/` with `dump-ledger.mjs` — **not** `src/supabase/migrations/`, which stopped existing here 2026-08-06 (this DB is shared with Waivers and the EFN dashboard; see registry) → update `_config/registry/supabase.md`
 - Go-live: src/ → /pre-deploy-security → /netlify-supabase-check → ops/
 
