@@ -4,11 +4,20 @@ import { getAuthedAdmin } from "@/lib/admin";
 import { createServiceClient } from "@/lib/supabase/service";
 import { discountSchema } from "@/lib/discounts";
 
-export async function GET() {
+export async function GET(request: Request) {
   if (!(await getAuthedAdmin())) return NextResponse.json({ error: "Not authorised" }, { status: 401 });
   const service = createServiceClient();
+  const offering = new URL(request.url).searchParams.get("offering");
+  if (offering !== null) {
+    if (!z.string().uuid().safeParse(offering).success) return NextResponse.json({ error: "Invalid session type." }, { status: 400 });
+    const { data, error } = await service.from("mem_occurrences").select("id,starts_at")
+      .eq("offering_id", offering).eq("status", "scheduled").gt("starts_at", new Date().toISOString())
+      .order("starts_at").order("id");
+    if (error) return NextResponse.json({ error: "Could not load dates." }, { status: 500 });
+    return NextResponse.json({ dates: data });
+  }
   const [codes, offerings] = await Promise.all([
-    service.from("mem_discount_codes").select("id,code,kind,value,offering_id,expires_at,active,created_at").order("created_at", { ascending: false }),
+    service.from("mem_discount_codes").select("id,code,kind,value,offering_id,occurrence_ids,expires_at,active,created_at").order("created_at", { ascending: false }),
     service.from("mem_offerings").select("id,title,active").order("title"),
   ]);
   if (codes.error || offerings.error) {
@@ -27,6 +36,14 @@ export async function POST(request: Request) {
     const { data, error } = await service.from("mem_offerings").select("id").eq("id", parsed.data.offering_id).eq("active", true).maybeSingle();
     if (error) return NextResponse.json({ error: "Could not check the session type." }, { status: 500 });
     if (!data) return NextResponse.json({ error: "Choose an active session type." }, { status: 400 });
+  }
+  const ids = parsed.data.occurrence_ids;
+  if (ids) {
+    const { data, error } = await service.from("mem_occurrences").select("id")
+      .eq("offering_id", parsed.data.offering_id!).eq("status", "scheduled")
+      .gt("starts_at", new Date().toISOString()).in("id", ids);
+    if (error) return NextResponse.json({ error: "Could not verify dates." }, { status: 500 });
+    if (data.length !== ids.length) return NextResponse.json({ error: "Choose upcoming dates of the selected session type." }, { status: 400 });
   }
   const { data, error } = await service.from("mem_discount_codes").insert(parsed.data).select().single();
   if (error) {

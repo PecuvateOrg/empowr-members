@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   const parsed = bookingBasketSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success || !parsed.data.discount_code) return NextResponse.json({ error: "Enter a discount code and add a session to your basket." }, { status: 400 });
   const service = createServiceClient();
-  const { data, error } = await service.from("mem_discount_codes").select("id,code,kind,value,offering_id,expires_at,active")
+  const { data, error } = await service.from("mem_discount_codes").select("id,code,kind,value,offering_id,occurrence_ids,expires_at,active")
     .eq("code", parsed.data.discount_code).maybeSingle();
   if (error) return NextResponse.json({ error: "Could not check this code. Please try again." }, { status: 500 });
   const discount = data as Discount | null;
@@ -50,7 +50,7 @@ export async function POST(request: Request) {
     }
     const paidPlaces = item.participant_ids.length - gifts.length;
     subtotal += price * paidPlaces;
-    savings += discountForPlace(price, target.offering.id, discount) * paidPlaces;
+    savings += discountForPlace(price, target.offering.id, discount, item.occurrence_id) * paidPlaces;
   }
   if (!savings) return NextResponse.json({ error: "This code does not apply to the sessions in your basket." }, { status: 400 });
   const total = subtotal - savings;

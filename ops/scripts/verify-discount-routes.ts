@@ -9,7 +9,7 @@ const participant = "00000000-0000-4000-8000-000000000005";
 let authorised = true;
 let serviceCalls = 0;
 let duplicate = false;
-let discount = { id: offeringA, code: "SQUAD20", kind: "percentage", value: 20, offering_id: offeringA as string | null, expires_at: null as string | null, active: true };
+let discount = { occurrence_ids: null as string[] | null, id: offeringA, code: "SQUAD20", kind: "percentage", value: 20, offering_id: offeringA as string | null, expires_at: null as string | null, active: true };
 let inserted: unknown;
 const service = {
   from(table: string) {
@@ -18,6 +18,8 @@ const service = {
     let single = false;
     const chain = {
       select() { return chain; }, eq() { return chain; }, order() { return chain; },
+      gt() { return chain; },
+      in() { return Promise.resolve({ data: [{ id: occurrence }], error: null }); },
       insert(value: unknown) { operation = "insert"; inserted = value; return chain; },
       update(value: unknown) { operation = "update"; update = value; return chain; },
       single() { single = true; return finish(); },
@@ -54,7 +56,7 @@ const quoteInput = () => ({ discount_code: " squad20 ", items: [
 ] });
 test("all admin methods and quotes refuse unauthenticated access before service reads", async () => {
   authorised = false; serviceCalls = 0;
-  for (const response of [await admin.GET(), await admin.POST(request(createInput())), await admin.PATCH(request({ id: offeringA, active: false })), await quote.POST(request(quoteInput()))]) assert.equal(response.status, 401);
+  for (const response of [await admin.GET(new Request("https://example.test/api/admin/discounts")), await admin.POST(request(createInput())), await admin.PATCH(request({ id: offeringA, active: false })), await quote.POST(request(quoteInput()))]) assert.equal(response.status, 401);
   assert.equal(serviceCalls, 0); authorised = true;
 });
 test("admin creates a normalised scoped code and reports duplicates", async () => {
@@ -85,4 +87,33 @@ test("paused and expired codes cannot be quoted", async () => {
   assert.equal((await quote.POST(request(quoteInput()))).status, 400);
   discount.active = true; discount.expires_at = "2000-01-01T00:00:00Z";
   assert.equal((await quote.POST(request(quoteInput()))).status, 400);
+});
+
+test("admin rejects empty, duplicate, missing and unscoped dates", async () => {
+  const input = { ...createInput(), kind: "set_price", value: 900, occurrence_ids: [occurrence] };
+  for (const changes of [{ occurrence_ids: [] }, { occurrence_ids: [occurrence, occurrence] },
+    { occurrence_ids: [occurrence, courseRun] }, { offering_id: null }]) {
+    assert.equal((await admin.POST(request({ ...input, ...changes }))).status, 400);
+  }
+  assert.equal((await admin.POST(request(input))).status, 201);
+  assert.deepEqual(inserted, { ...input, code: "SQUAD20" });
+});
+
+test("Sk8 Skool for Adults: 7 and 14 January only, excluding 21 January and later additions", async () => {
+  const jan7 = occurrence;
+  const jan14 = "00000000-0000-4000-8000-000000000014";
+  const jan21 = "00000000-0000-4000-8000-000000000021";
+  const jan28 = "00000000-0000-4000-8000-000000000028";
+  discount = { ...discount, active: true, expires_at: null, kind: "set_price", value: 900,
+    offering_id: offeringA, occurrence_ids: [jan7, jan14] };
+  const items = [jan7, jan14, jan21, jan28].map(occurrence_id => ({
+    occurrence_id, participant_ids: [participant], early_bird: false,
+  }));
+  items[0].participant_ids.push(offeringB);
+  const price = () => quote.POST(request({ discount_code: discount.code, items }));
+  assert.deepEqual(await (await price()).json(), { code: discount.code, subtotal_pence: 5000, discount_pence: 300, total_pence: 4700 });
+  items[1].early_bird = true;
+  assert.deepEqual(await (await price()).json(), { code: discount.code, subtotal_pence: 4800, discount_pence: 200, total_pence: 4600 });
+  discount.expires_at = "2000-01-01T00:00:00Z";
+  assert.equal((await price()).status, 400);
 });
