@@ -17,7 +17,7 @@ function expiryInstant(local: string) {
   return new Date(matches[0]).toISOString();
 }
 
-type Offering = { id: string; title: string; active: boolean };
+type Offering = { id: string; title: string; active: boolean; enrolment_scope: "per_occurrence" | "per_run" };
 const selectClass = "w-full rounded-xl border border-line bg-card px-4 py-2.5 text-black";
 
 export function DiscountManager() {
@@ -115,7 +115,7 @@ export function DiscountManager() {
             <div><Label htmlFor="value">{kind === "percentage" ? "Percentage (%)" : kind === "set_price" ? "Ticket price (£)" : "Amount per place (£)"}</Label><Input key={kind} id="value" name="value" type="number" min={kind === "percentage" ? 1 : 0.01} max={kind === "percentage" ? 100 : 1000000} step={kind === "percentage" ? 1 : 0.01} required /></div>
           </div>
           <div><Label htmlFor="scope">Applies to</Label><select id="scope" className={selectClass} value={scope} onChange={(e) => { setScope(e.target.value); setOffering(""); setDates(null); }}><option value="all">All sessions</option><option value="offering">One session type</option><option value="dates">Selected dates of one session type</option></select></div>
-          {scope !== "all" && <div><Label htmlFor="offering">Session type</Label><select id="offering" name="offering" className={selectClass} value={offering} onChange={e => { setOffering(e.target.value); setDates(null); }} required><option value="" disabled>Choose a session type</option>{offerings.filter((o) => o.active).map((o) => <option key={o.id} value={o.id}>{o.title}</option>)}</select><p className="mt-1 text-sm text-mid">{scope === "dates" ? "Only selected sessions qualify. New dates won’t be added." : "Applies to every date of this session type."}</p></div>}
+          {scope !== "all" && <div><Label htmlFor="offering">Session type</Label><select id="offering" name="offering" className={selectClass} value={offering} onChange={e => { setOffering(e.target.value); setDates(null); }} required><option value="" disabled>Choose a session type</option>{offerings.filter((o) => o.active && (scope !== "dates" || o.enrolment_scope === "per_occurrence")).map((o) => <option key={o.id} value={o.id}>{o.title}</option>)}</select><p className="mt-1 text-sm text-mid">{scope === "dates" ? "Only selected sessions qualify. New dates won’t be added." : "Applies to every date of this session type."}</p></div>}
           {scope === "dates" && offering && <fieldset className="max-h-64 space-y-2 overflow-auto">
             <legend className="font-bold">Choose dates (UK time)</legend>
             {!dates ? "Loading…" : !dates.length ? "No upcoming sessions available." : dates.map(date =>
