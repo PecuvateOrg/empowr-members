@@ -15,7 +15,7 @@ For Empowr CIC's identity, mission, programmes, and session details — read the
 | `planning/architecture/` | System design — stack, data model, Supabase access patterns, Stripe flows |
 | `planning/decisions/` | ADR log |
 | `src/` | Next.js project root — all application code, config, and migrations; npm commands run from here |
-| `ops/` | Netlify deployment, environment variables, build config |
+| `ops/` | Environment variables, build config, SQL, integration contracts |
 
 ## External Services
 
@@ -24,7 +24,7 @@ For Empowr CIC's identity, mission, programmes, and session details — read the
 | Supabase (`empowr-cic`, `qrdlheqnnzpasbnayalm`) | Database + Auth; `mem_` tables; shares project with waiver + EFN tables | `_config/registry/supabase.md` |
 | Stripe | One-off payments (Checkout) + per-session Subscriptions (Billing). **Account `acct_1TBhN2CpJGJ55gu5` is SHARED with Empowr Heroes** — legal entity verified 2026-08-26 as Empowr CIC. Stripe fans every event to every endpoint on it, so this app positively identifies its own objects at dispatch. | `planning/architecture/`, `_config/registry/third-party-services.md` |
 | Resend | Transactional email (confirmations, cancellations) | — |
-| Netlify | Hosting, members.empowrcic.org | `_config/registry/netlify-sites.md` |
+| AWS Amplify (London) | Hosting, members.empowrcic.org | § Deployment |
 
 ## System Boundaries (Empowr estate)
 
@@ -47,7 +47,7 @@ For Empowr CIC's identity, mission, programmes, and session details — read the
 - New feature: planning/spec/ → planning/architecture/ (if schema changes) → src/ → ops/ (if env vars or build config change)
 - Schema change (outside contributors): new `ops/sql/*.sql` file in the PR — see `NON-NEGOTIABLES.md` § Proposing changes; an automated gate applies it and merges the PR
 - Schema change (maintainers): apply via the Management API (see `_config/registry/supabase.md` reference), then regenerate `Empowr CIC/projects/supabase/migrations/` with `dump-ledger.mjs` — **not** `src/supabase/migrations/`, which stopped existing here 2026-08-06 (this DB is shared with Waivers and the EFN dashboard; see registry) → update `_config/registry/supabase.md`
-- Go-live: src/ → /pre-deploy-security → /netlify-supabase-check → ops/
+- Go-live: src/ → /pre-deploy-security → /pre-build-check → PR into `main` (the merge deploys)
 
 ## File Placement
 

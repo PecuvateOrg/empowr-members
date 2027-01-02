@@ -12,7 +12,7 @@ Routing only. Find the task, then read its "Read first" files in order.
 | Decision records (ADRs) | planning/decisions/ | CONTEXT.md | — |
 | Phase execution (build steps for current phase) | planning/phases/ | CONTEXT.md → phase-N/ | — |
 | UI / components / app code | src/ | CONTEXT.md | /webapp-testing |
-| Deployment / going live | ops/ | CONTEXT.md | /netlify-deploy, /netlify-supabase-check |
+| Deployment / going live (AWS Amplify) | `.` | `CONTEXT.md` § Deployment | /pre-deploy-security, /pre-build-check |
 | Brand / favicon setup | ops/ | CONTEXT.md | /init-brand |
 | Deploy, domain, cross-repo flows, file placement | `.` | `CONTEXT.md` | — |
 | Open a PR or propose a database change (any contributor, including partner agents) | `ops/sql/` | `NON-NEGOTIABLES.md` § Proposing changes | — |
