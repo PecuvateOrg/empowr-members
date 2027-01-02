@@ -150,3 +150,19 @@ test("set prices require a session type even without date restrictions", async (
   assert.equal((await admin.POST(request({ ...input, offering_id: null }))).status, 400);
   assert.equal((await admin.POST(request(input))).status, 201);
 });
+
+test("member and staff transfer POSTs reject a forged date before calling either RPC", async () => {
+  const load = async () => ({ status: "confirmed", discountDates: [occurrence] });
+  const unexpected = () => assert.fail("An excluded date should be rejected immediately");
+  mock.module("@/lib/notifications", { namedExports: { accountContact: unexpected, sendBookingTransferEmail: unexpected } });
+  mock.module("@/lib/transfer", { namedExports: { evaluateTransferPolicy: () => ({ allowed: true }) } });
+  mock.module("@/lib/booking-transfer", { namedExports: { loadTransferBooking: load, listTransferTargets: unexpected } });
+  mock.module("@/lib/admin-booking-transfer", { namedExports: { loadAdminTransferBooking: load, listAdminTransferTargets: unexpected } });
+  const before = serviceCalls;
+  for (const route of [await import("@/app/api/bookings/[id]/transfer/route"), await import("@/app/api/admin/bookings/[id]/transfer/route")]) {
+    const result = await route.POST(request({ occurrence_id: courseRun, reason: "Change date" }), { params: Promise.resolve({ id: participant }) });
+    assert.equal(result.status, 409);
+    assert.match((await result.json()).error, /discount/);
+  }
+  assert.equal(serviceCalls, before);
+});

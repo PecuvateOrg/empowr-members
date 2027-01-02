@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const require = createRequire(new URL("../../src/package.json", import.meta.url));
+// Existing src devDependency @electric-sql/pglite ^0.5.8 (also used by verify:subscriber-gifts).
 const { PGlite } = require("@electric-sql/pglite");
 const sql = name => readFileSync(new URL(`../sql/${name}.sql`, import.meta.url), "utf8");
 const id = n => `'00000000-0000-4000-8000-${String(n).padStart(12, "0")}'`;

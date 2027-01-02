@@ -57,6 +57,11 @@ export async function POST(request: Request, { params }: Params) {
   try {
     const booking = await loadAdminTransferBooking(id);
     if (!booking) return NextResponse.json({ error: "Booking not found" }, { status: 404 });
+    // No staff override, including cancellations. A transfer keeps the price,
+    // and unselected replacement dates must remain at their normal fare.
+    if (booking.discountDates && !booking.discountDates.includes(parsed.data.occurrence_id.toLowerCase())) {
+      return NextResponse.json({ error: "The discount on this booking does not cover that date." }, { status: 409 });
+    }
     const targets = await listAdminTransferTargets(booking);
     const target = targets.find((item) => item.occurrence_id === parsed.data.occurrence_id);
     if (!target) return NextResponse.json({ error: "That date is not available for this booking." }, { status: 409 });
