@@ -1,4 +1,7 @@
--- Apply before enabling the new admin options. NULL retains the existing scope.
+-- Release order (NON-NEGOTIABLES.md): the external SQL gate applies this new
+-- file before merging the PR. Both quote and admin reads need the column at
+-- deploy time. NULL retains the existing scope. Do not replay the baseline
+-- members-discount-codes.sql, which creates the table in a transaction.
 alter table public.mem_discount_codes
   add column occurrence_ids uuid[],
   add constraint mem_discount_dates_check check (occurrence_ids is null or

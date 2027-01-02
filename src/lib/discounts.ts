@@ -11,6 +11,9 @@ export const discountSchema = z.object({
   occurrence_ids: z.array(z.string().uuid().toLowerCase()).min(1).max(100).nullable().optional(),
   expires_at: z.string().datetime({ offset: true }).nullable(),
 }).superRefine((value, ctx) => {
+  if (value.kind === "set_price" && !value.offering_id) {
+    ctx.addIssue({ code: "custom", path: ["offering_id"], message: "Choose a session type for a set ticket price." });
+  }
   const ids = value.occurrence_ids;
   if (ids && (!value.offering_id || new Set(ids).size !== ids.length)) {
     ctx.addIssue({ code: "custom", path: ["occurrence_ids"], message: "Choose distinct dates for one session type." });

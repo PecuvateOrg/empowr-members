@@ -8,6 +8,7 @@ const { PGlite } = require("@electric-sql/pglite");
 const sql = name => readFileSync(new URL(`../sql/${name}.sql`, import.meta.url), "utf8");
 const id = n => `'00000000-0000-4000-8000-${String(n).padStart(12, "0")}'`;
 
+// .github/workflows/verify.yml discovers every verify:* script in src/package.json.
 test("checkout applies selected dates before credits and rejects stale or expired quotes", async () => {
   const db = new PGlite();
   try {
@@ -28,6 +29,9 @@ test("checkout applies selected dates before credits and rejects stale or expire
     // The release gate applies the new file before the application switches to it.
     await db.exec(sql("members-discount-codes"));
     await db.exec(sql("discount-dates"));
+    // A full baseline replay must stop at CREATE TABLE, before the old RPC.
+    await assert.rejects(db.exec(sql("members-discount-codes")), { code: "42P07" });
+    await db.exec("rollback");
     await db.exec(`
       insert into mem_accounts values (${id(1)});
       insert into mem_offerings values (${id(2)});

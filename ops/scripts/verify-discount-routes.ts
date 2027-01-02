@@ -144,3 +144,9 @@ test("date picker and creation exclude past, cancelled, unrelated and course dat
   assert.equal((await admin.POST(request({ ...course, occurrence_ids: [participant] }))).status, 400);
   assert.equal((await admin.POST(request(course))).status, 201);
 });
+
+test("set prices require a session type even without date restrictions", async () => {
+  const input = { ...createInput(), kind: "set_price", value: 1000 };
+  assert.equal((await admin.POST(request({ ...input, offering_id: null }))).status, 400);
+  assert.equal((await admin.POST(request(input))).status, 201);
+});

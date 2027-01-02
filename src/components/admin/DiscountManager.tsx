@@ -111,10 +111,13 @@ export function DiscountManager() {
         <fieldset disabled={busy} className="space-y-5">
           <div><Label htmlFor="code">Code</Label><Input id="code" name="code" placeholder="SUMMER20" minLength={3} maxLength={40} pattern="[A-Za-z0-9_-]+" required autoComplete="off" /></div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <div><Label htmlFor="kind">Discount type</Label><select id="kind" className={selectClass} value={kind} onChange={(e) => setKind(e.target.value)}><option value="percentage">Percentage off</option><option value="fixed">Fixed amount off each place</option><option value="set_price">Set ticket price per place</option></select></div>
+            <div><Label htmlFor="kind">Discount type</Label><select id="kind" className={selectClass} value={kind} onChange={(e) => {
+            setKind(e.target.value);
+            if (e.target.value === "set_price" && scope === "all") setScope("dates");
+          }}><option value="percentage">Percentage off</option><option value="fixed">Fixed amount off each place</option><option value="set_price">Set ticket price per place</option></select></div>
             <div><Label htmlFor="value">{kind === "percentage" ? "Percentage (%)" : kind === "set_price" ? "Ticket price (£)" : "Amount per place (£)"}</Label><Input key={kind} id="value" name="value" type="number" min={kind === "percentage" ? 1 : 0.01} max={kind === "percentage" ? 100 : 1000000} step={kind === "percentage" ? 1 : 0.01} required /></div>
           </div>
-          <div><Label htmlFor="scope">Applies to</Label><select id="scope" className={selectClass} value={scope} onChange={(e) => { setScope(e.target.value); setOffering(""); setDates(null); }}><option value="all">All sessions</option><option value="offering">One session type</option><option value="dates">Selected dates of one session type</option></select></div>
+          <div><Label htmlFor="scope">Applies to</Label><select id="scope" className={selectClass} value={scope} onChange={(e) => { setScope(e.target.value); setOffering(""); setDates(null); }}>{kind !== "set_price" && <option value="all">All sessions</option>}<option value="offering">One session type</option><option value="dates">Selected dates of one session type</option></select></div>
           {scope !== "all" && <div><Label htmlFor="offering">Session type</Label><select id="offering" name="offering" className={selectClass} value={offering} onChange={e => { setOffering(e.target.value); setDates(null); }} required><option value="" disabled>Choose a session type</option>{offerings.filter((o) => o.active && (scope !== "dates" || o.enrolment_scope === "per_occurrence")).map((o) => <option key={o.id} value={o.id}>{o.title}</option>)}</select><p className="mt-1 text-sm text-mid">{scope === "dates" ? "Only selected sessions qualify. New dates won’t be added." : "Applies to every date of this session type."}</p></div>}
           {scope === "dates" && offering && <fieldset className="max-h-64 space-y-2 overflow-auto">
             <legend className="font-bold">Choose dates (UK time)</legend>
