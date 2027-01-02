@@ -4,16 +4,15 @@
 // Split out of the route for one reason: the list of offered dates and the
 // check the move is finally judged by MUST come from the same rules. If the
 // picker offers a date the POST then refuses, the member gets an error they
-// did nothing to cause and cannot act on. So every filter here has a
-// counterpart in mem_transfer_booking() or in evaluateTransferPolicy(), and
-// the comments name it.
+// did nothing to cause and cannot act on. Both GET and POST apply the same price restrictions here.
 //
-// The one filter that exists ONLY here is the age re-check. It is not a race,
+// The age re-check also runs here. It is not a race,
 // so it does not belong in the lock; but a child can cross an offering's
 // age_max between the date they booked and the date they want to move to, and
 // Sk8 Skool for Kidz has exactly that bound. Offering such a date and then
 // refusing it at the door is the failure this prevents.
 import "server-only";
+import { transferDiscountDates, type TransferDiscount } from "@/lib/discount-transfer";
 import { createServiceClient } from "@/lib/supabase/service";
 import { occurrenceCapacities } from "@/lib/catalogue";
 import { isAgeEligible } from "@/lib/age";
@@ -23,6 +22,7 @@ import { TRANSFER_CUTOFF_HOURS } from "@/lib/business-rules";
 export type TransferBooking = {
   id: string;
   status: string;
+  discountDates: string[] | null;
   occurrenceId: string;
   startsAt: string;
   endsAt: string;
@@ -48,7 +48,7 @@ export type TransferTarget = {
   placesLeft: number | null;
 };
 
-type BookingQueryRow = {
+type BookingQueryRow = TransferDiscount & {
   id: string;
   status: string;
   occurrence_id: string | null;
@@ -83,6 +83,7 @@ export async function loadTransferBooking(
     .from("mem_bookings")
     .select(
       `id, status, occurrence_id, transferred_at, subscriber_gift,
+       discount_code_id, discount:mem_discount_codes(occurrence_ids),
        participant:mem_participants(id, name, dob),
        occurrence:mem_occurrences(starts_at, ends_at,
          offering:mem_offerings(id, title, transferable, enrolment_scope, age_min, age_max))`
@@ -104,6 +105,7 @@ export async function loadTransferBooking(
   return {
     id: row.id,
     status: row.status,
+    discountDates: transferDiscountDates(row),
     occurrenceId: row.occurrence_id,
     startsAt: row.occurrence.starts_at,
     endsAt: row.occurrence.ends_at,
@@ -155,6 +157,7 @@ export async function listTransferTargets(
   // Moving keeps the price, so a free subscriber place stays on free dates.
   // Member path only, on purpose: staff moving a place via the admin transfer
   // is a deliberate decision. No counterpart in mem_transfer_booking().
+  if (booking.discountDates) query = query.in("id", booking.discountDates);
   if (booking.subscriberGift) query = query.eq("free_for_subscribers", true);
   const { data, error } = await query
     .order("starts_at", { ascending: true })

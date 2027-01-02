@@ -170,6 +170,9 @@ export async function POST(request: Request, { params }: Params) {
   // The target must be one this booking was actually offered. Re-deriving the
   // list rather than trusting the posted id is what keeps the age re-check and
   // the already-booked filter enforced — neither of those lives in the RPC.
+  if (booking.discountDates && !booking.discountDates.includes(parsed.data.occurrence_id.toLowerCase())) {
+    return NextResponse.json({ error: "The discount on this booking does not cover that date." }, { status: 409 });
+  }
   let targets;
   try {
     targets = await listTransferTargets(booking);
