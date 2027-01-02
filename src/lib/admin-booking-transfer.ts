@@ -1,4 +1,5 @@
 import "server-only";
+import { transferDiscountDates, type TransferDiscount } from "@/lib/discount-transfer";
 import { createServiceClient } from "@/lib/supabase/service";
 import { occurrenceCapacities } from "@/lib/catalogue";
 import { isAgeEligible } from "@/lib/age";
@@ -8,6 +9,7 @@ export type AdminTransferBooking = {
   id: string;
   accountId: string;
   status: string;
+  discountDates: string[] | null;
   occurrenceId: string;
   startsAt: string;
   endsAt: string;
@@ -20,7 +22,7 @@ export type AdminTransferBooking = {
   ageMax: number | null;
 };
 
-type BookingRow = {
+type BookingRow = TransferDiscount & {
   id: string; account_id: string; status: string; occurrence_id: string | null;
   participant: { id: string; name: string; dob: string | null } | null;
   occurrence: { starts_at: string; ends_at: string; offering: {
@@ -31,7 +33,8 @@ type BookingRow = {
 export async function loadAdminTransferBooking(id: string): Promise<AdminTransferBooking | null> {
   const { data, error } = await createServiceClient().from("mem_bookings")
     .select(`id, account_id, status, occurrence_id,
-      participant:mem_participants(id,name,dob),
+      discount_code_id, discount:mem_discount_codes(occurrence_ids),
+       participant:mem_participants(id,name,dob),
       occurrence:mem_occurrences(starts_at,ends_at,
         offering:mem_offerings(id,title,age_min,age_max))`)
     .eq("id", id).maybeSingle();
@@ -41,6 +44,7 @@ export async function loadAdminTransferBooking(id: string): Promise<AdminTransfe
   if (!row || !row.occurrence_id || !row.occurrence || !row.participant || !offering) return null;
   return {
     id: row.id, accountId: row.account_id, status: row.status,
+    discountDates: transferDiscountDates(row),
     occurrenceId: row.occurrence_id, startsAt: row.occurrence.starts_at,
     endsAt: row.occurrence.ends_at, participantId: row.participant.id,
     participantName: row.participant.name, participantDob: row.participant.dob,
@@ -51,10 +55,12 @@ export async function loadAdminTransferBooking(id: string): Promise<AdminTransfe
 
 export async function listAdminTransferTargets(booking: AdminTransferBooking) {
   const service = createServiceClient();
-  const { data, error } = await service.from("mem_occurrences")
+  let query = service.from("mem_occurrences")
     .select("id,starts_at,ends_at").eq("offering_id", booking.offeringId)
     .eq("status", "scheduled").gt("starts_at", new Date().toISOString())
-    .neq("id", booking.occurrenceId).order("starts_at").limit(36);
+    .neq("id", booking.occurrenceId);
+  if (booking.discountDates) query = query.in("id", booking.discountDates);
+  const { data, error } = await query.order("starts_at").limit(36);
   if (error) throw new Error("admin_transfer_targets_read_failed");
   const rows = (data ?? []) as { id: string; starts_at: string; ends_at: string }[];
   if (!rows.length) return [];

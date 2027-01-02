@@ -33,9 +33,10 @@ export type Discount = z.infer<typeof discountSchema> & {
 };
 
 /** Fixed discounts apply per participant-place, never to unrelated items. */
-export function discountForPlace(price: number, offeringId: string, discount: Pick<Discount, "kind" | "value" | "offering_id" | "occurrence_ids">, occurrenceId?: string | null): number {
+export function discountForPlace(price: number, offeringId: string, discount: Pick<Discount, "kind" | "value" | "offering_id"> & { occurrence_ids: string[] | null }, occurrenceId: string | null | undefined): number {
   if (!Number.isSafeInteger(price) || price < 0) throw new Error("Invalid price");
   if (discount.offering_id && discount.offering_id !== offeringId) return 0;
+  if (discount.occurrence_ids === undefined) throw new Error("Missing discount scope");
   if (discount.occurrence_ids && (!discount.offering_id || !occurrenceId || !discount.occurrence_ids.includes(occurrenceId.toLowerCase()))) return 0;
   if (discount.kind === "set_price") return Math.max(0, price - discount.value);
   return Math.min(price, discount.kind === "percentage"

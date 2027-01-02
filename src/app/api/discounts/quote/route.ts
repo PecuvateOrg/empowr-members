@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   const { data, error } = await service.from("mem_discount_codes").select("id,code,kind,value,offering_id,occurrence_ids,expires_at,active")
     .eq("code", parsed.data.discount_code).maybeSingle();
   if (error) return NextResponse.json({ error: "Could not check this code. Please try again." }, { status: 500 });
-  const discount = data as Discount | null;
+  const discount = data as Required<Discount> | null;
   if (!discount || !discount.active || (discount.expires_at && Date.parse(discount.expires_at) <= Date.now())) {
     return NextResponse.json({ error: "This code is invalid, paused or expired." }, { status: 400 });
   }

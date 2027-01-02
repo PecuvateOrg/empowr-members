@@ -1,3 +1,4 @@
+begin;
 -- Release order (NON-NEGOTIABLES.md): the external SQL gate applies this new
 -- file before merging the PR. Both quote and admin reads need the column at
 -- deploy time. NULL retains the existing scope. Do not replay the baseline
@@ -59,3 +60,4 @@ begin
   return query select * from mem_bookings where id=any(p_booking_ids) order by id;
 end;
 $$;
+commit;
